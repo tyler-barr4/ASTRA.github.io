@@ -127,7 +127,7 @@ hosts:
   - name: XDLab
     full_name: XDLab Space Research Laboratory
     lead: Led by Dr. Di Wu
-    logo: xdlab.jpg
+    logo: xdlab-logo.png
     description: >-
       XDLab focuses on advanced aerospace systems, intelligent modeling, AI,
       space sustainability, and future space operations. Much of the lab’s
