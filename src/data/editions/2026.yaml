@@ -159,7 +159,7 @@ program:
         - time: "11:30 AM"
           title: "Panel 5: Space Robotics, Autonomy, and Future Space Systems"
           who: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan"
-          moderator: "James H. Kirk"
+          moderator: "James H. Kirk, Embry-Riddle Aeronautical University"
           kind: Panel
         - { time: "12:15 PM", title: Lunch, kind: Break }
         - { time: "12:45 PM", title: Student posters and judging, kind: Session }
@@ -245,7 +245,7 @@ panels:
       - Eric Jing Du, University of Florida
       - Kostas Sierros, West Virginia University
       - Praveen Elavazhagan, Cranfield University
-    moderator: James H. Kirk
+    moderator: James H. Kirk, Embry-Riddle Aeronautical University
   - label: Panel 6
     title: Resilient Space Operations and Operational Challenges
     panelists:
