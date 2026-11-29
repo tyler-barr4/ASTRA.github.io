@@ -262,13 +262,14 @@ news:
 ```
 
 **Sponsors and partners:** each group has a heading and a list of names. Add,
-rename or remove groups as needed; they are shown in this order.
+rename or remove groups as needed; they are shown in this order. Give a name a
+`website` and its whole tile links there.
 
 ```yaml
 sponsors:
   - group: Sponsors
     names:
-      - Star Catcher
+      - { name: Star Catcher, website: "https://www.star-catcher.com/" }
   - group: Refreshment Sponsors
     names:
       - Copper Moon Coffee

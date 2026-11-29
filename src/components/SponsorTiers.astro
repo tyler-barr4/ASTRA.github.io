@@ -1,7 +1,7 @@
 ---
-/* Sponsors of one workshop, one row per group ("Sponsors", "Refreshment Support").
-   A sponsor shows its logo when the data file gives one, otherwise its name. */
-import { link } from '../lib/data.js';
+/* Sponsors and partners of one workshop, one row per group ("Sponsors",
+   "Refreshment Sponsors", "Partners"). Each tile is a SponsorMark. */
+import SponsorMark from './SponsorMark.astro';
 
 interface Props {
   groups: { group: string; names: { name: string; website: string; logo: string }[] }[];
@@ -13,14 +13,7 @@ const { groups } = Astro.props;
     <div class="tier">
       <h3 class="h3">{group.group}</h3>
       <ul class="tier-list">
-        {group.names.map((sponsor) => {
-          const face = sponsor.logo ? <img src={link(sponsor.logo)} alt={sponsor.name} loading="lazy" /> : sponsor.name;
-          return (
-            <li class="wordmark">
-              {sponsor.website ? <a href={sponsor.website} style="text-decoration: none;">{face}</a> : face}
-            </li>
-          );
-        })}
+        {group.names.map((sponsor) => <SponsorMark sponsor={sponsor} />)}
       </ul>
     </div>
   ))}

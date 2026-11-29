@@ -1,0 +1,20 @@
+---
+/* One sponsor or partner tile: its logo when the data file gives one, otherwise
+   its name. With a website, the whole tile links to it. */
+import Icon from './Icon.astro';
+import { link } from '../lib/data.js';
+
+interface Props {
+  sponsor: { name: string; website: string; logo: string };
+}
+const { sponsor } = Astro.props;
+const Tag = sponsor.website ? 'a' : 'span';
+---
+<li class="wordmark">
+  <Tag class="wordmark-face" href={sponsor.website || undefined}>
+    {sponsor.logo
+      ? <img src={link(sponsor.logo)} alt={sponsor.name} loading="lazy" />
+      : <span class="wordmark-name">{sponsor.name}</span>}
+    {sponsor.website && <Icon name="external" class="wordmark-ext" />}
+  </Tag>
+</li>

@@ -432,14 +432,6 @@ body { margin: 0; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .legend li { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 600; font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--navy-900); white-space: nowrap; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.motion-toggle {
-  display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  position: absolute; top: 0; right: 0;
-  background: #FFFFFF; border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer;
-  font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
-}
-.motion-toggle:hover { border-color: var(--navy-900); color: var(--navy-900); }
-.motion-toggle:active { scale: .98; }
 
 /* Next-workshop panel: overlaps the hero above it */
 .next-wrap { position: relative; z-index: 2; margin-top: clamp(-120px, -9vw, -96px); }
@@ -650,6 +642,13 @@ body { margin: 0; }
 .mosaic img:first-child { grid-row: span 2; }
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .wordmark img { max-height: 52px; width: auto; }
+/* A tile with a website: the whole tile is the link */
+.wordmark:has(> a) { padding: 0; transition: border-color .15s ease-out; }
+.wordmark > a { position: relative; place-self: stretch; display: grid; place-items: center; min-height: inherit; padding: 12px 30px; color: inherit; text-decoration: none; }
+.wordmark-ext { position: absolute; top: 10px; right: 10px; color: var(--label-c); opacity: .7; transition: opacity .15s ease-out; }
+.wordmark:has(> a:hover) { border-color: var(--ink-c); }
+.wordmark > a:hover .wordmark-name { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.wordmark > a:hover .wordmark-ext { opacity: 1; }
 
 /* FAQ */
 .faq { border-top: 1px solid var(--line); }
@@ -846,7 +845,8 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
   .rise-4 { animation-delay: .24s; }
   .way:hover .medal::after, .way:focus-visible .medal::after { animation: spin 1.1s cubic-bezier(.3, 0, .2, 1) both; }
 
-  /* Satellites travel along their orbits where the browser supports it. */
+  /* Satellites keep travelling along their orbits where the browser supports it.
+     Visitors who turn on "reduce motion" on their device see them standing still. */
   @supports (offset-path: path("M0 0")) {
     .orrery .sat-still { display: none; }
     .orrery .sat-move { display: inline; offset-rotate: 0deg; animation: orbit linear infinite; }
@@ -854,8 +854,6 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
     .orrery .sat-move.sat-2 { offset-path: path("M 120 200 a 160 96 0 1 0 320 0 a 160 96 0 1 0 -320 0"); animation-duration: 40s; animation-delay: -22s; }
     .orrery .sat-move.sat-3 { offset-path: path("M 68 200 a 212 127 0 1 0 424 0 a 212 127 0 1 0 -424 0"); animation-duration: 58s; animation-delay: -9s; }
     .orrery .sat-move.sat-4 { offset-path: path("M 14 200 a 266 160 0 1 0 532 0 a 266 160 0 1 0 -532 0"); animation-duration: 80s; animation-delay: -52s; }
-    .orrery.is-paused .sat-move { animation-play-state: paused; }
-    .motion-toggle { display: inline-flex; }
   }
 }
 @keyframes orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
@@ -886,7 +884,6 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
 
 @media (max-width: 1179px) {
   /* Home: tighter layout for the orbit diagram and the next-workshop panel */
-  .motion-toggle { position: static; align-self: flex-start; }
   .next-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .next-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
   .edition-art, .page-head-art, .archive-art { right: -220px; }
@@ -936,6 +933,8 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
   .wide-only { display: none; }
   .masthead:not(.is-wide) .brand-name { width: min-content; white-space: normal; font-size: 14.5px; line-height: 1.2; }
   .wordmark { min-height: 68px; padding: 10px; font-size: 15.5px; }
+  .wordmark > a { padding: 10px 24px; }
+  .wordmark-ext { top: 8px; right: 8px; }
   .tier-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .menu-toggle { padding: 0 12px; gap: 8px; }
   .edition-nav a { padding: 0 10px; font-size: 12.5px; letter-spacing: .07em; }

@@ -11,6 +11,7 @@
 import Page from '../layouts/Page.astro';
 import Plate from '../components/Plate.astro';
 import Icon from '../components/Icon.astro';
+import SponsorMark from '../components/SponsorMark.astro';
 import { site, upcoming, latestPast, hostNames, link } from '../lib/data.js';
 
 // Colors of the four orbits, in the same order as site.themes
@@ -61,12 +62,9 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
           <ellipse class="globe-line" cx="280" cy="200" rx="19" ry="46"></ellipse>
           <path class="globe-line" d="M234 200h92M280 154v92"></path>
         </svg>
-        <div class="cluster" style="gap: 10px 20px;">
-          <ul class="legend">
-            {site.themes.map((theme, index) => <li><i style={`background: ${themeColors[index % themeColors.length]};`}></i>{theme}</li>)}
-          </ul>
-          <button class="motion-toggle" type="button">Pause Orbits</button>
-        </div>
+        <ul class="legend">
+          {site.themes.map((theme, index) => <li><i style={`background: ${themeColors[index % themeColors.length]};`}></i>{theme}</li>)}
+        </ul>
       </div>
     </div>
   </section>
@@ -195,11 +193,7 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
               <a class="arrow-link" href={link('sponsorship/')}>Sponsor the Next Workshop <Icon name="arrow" /></a>
             </div>
             <ul class="logo-grid" translate="no">
-              {latestPast.sponsors[0].names.map((sponsor) => (
-                <li class="wordmark">
-                  {sponsor.logo ? <img src={link(sponsor.logo)} alt={sponsor.name} loading="lazy" /> : sponsor.name}
-                </li>
-              ))}
+              {latestPast.sponsors[0].names.map((sponsor) => <SponsorMark sponsor={sponsor} />)}
             </ul>
           </div>
         )}
@@ -207,7 +201,4 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
     </section>
   )}
 
-  <script>
-    import '../scripts/orbits.js';
-  </script>
 </Page>
