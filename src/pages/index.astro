@@ -171,6 +171,12 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
               <a class="btn btn-bronze" href={latestPast.urls.home}>Visit the {latestPast.year} Archive <Icon name="arrow" class="arr" /></a>
               <a class="arrow-link" href={link('past-workshops/')}>All Past Workshops <Icon name="arrow" /></a>
             </div>
+            {latestPast.news.slice(0, 1).map((story) => (
+              <article class="news-card">
+                <p class="label">In the News · {[story.source, story.date].filter(Boolean).join(' · ')}</p>
+                <h3 class="h3"><a href={story.url}>{story.title}<Icon name="external" /></a></h3>
+              </article>
+            ))}
           </div>
           <figure class="stack" style="gap: 10px;">
             <div class="mosaic">

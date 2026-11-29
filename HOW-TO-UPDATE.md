@@ -9,7 +9,8 @@ new year.
 | `src/data/site.yaml` | Things that stay the same every year: announcement bar, organizers and emails, hosting labs, topic areas, LinkedIn and YouTube links, forms |
 | `src/data/editions/2027.yaml` | The next workshop: dates, venue, call for abstracts, registration, sponsorship status |
 | `src/data/editions/2026.yaml` | The 2026 archive: program, speakers, panels, recordings, sponsors, photos |
-| `public/` | Images and files (photos, headshots, sponsor logos, PDFs) |
+| `public/` | Images and files (event photos, speaker headshots, sponsor logos, PDFs) |
+| `src/assets/` | Organizer portraits (`people/`) and lab logos (`labs/`) |
 
 ## Contents
 
@@ -185,13 +186,30 @@ questions are in `src/pages/[year]/registration.astro` if they need new wording.
 
 All in `src/data/site.yaml`.
 
-- **Organizers:** each has a `name` and `role`, and optionally an `email`.
-  Everyone with an email is listed as a contact (Contact page, Sponsorship
-  page, footer), and the forms are addressed to them.
-- **Hosting labs:** `description` is one sentence about the lab and `website`
-  its address. Empty ones are left off the page.
-- **Topic areas:** one per line. Used on the About page and the Call for
-  Abstracts page.
+- **Organizers:** each has a `name` and `role`. These are optional:
+  - `title`: the line under the name ("Assistant Professor of Aerospace
+    Engineering · Director, XDLab").
+  - `photo`: the file name of a portrait in `src/assets/people/`
+    (for example `di-wu.jpg`). A tall crop around 540 × 600 pixels works
+    best; the site resizes and compresses it. Without a photo, the initials
+    are shown.
+  - `linkedin`: the full LinkedIn address.
+  - `bio`: one or more paragraphs, each starting with `- >-`. The first
+    paragraph is always shown; the rest open with "Read full bio".
+  - `email`: everyone with an email is listed as a contact (Contact page,
+    Sponsorship page, footer), and the forms are addressed to them.
+  - `contact_for`: what to write to this person about, shown next to their
+    email ("Sponsorship, partnerships, speakers and media").
+- **Hosting labs:** `full_name`, `lead` ("Led by Dr. Di Wu"), `description`,
+  `website`, `linkedin`, and `logo`, the file name of a logo in
+  `src/assets/labs/`. Empty ones are left off the page. `hosts_intro` is the
+  paragraph above the two labs.
+- **Why ASTRA:** `why:` holds the paragraphs under "Why ASTRA" on the About
+  page.
+- **Workshop themes:** `theme_areas:` holds the four theme cards on the About
+  page, each with a `name` and a list of `items`.
+- **Topic areas:** `topics:` is one per line. Used on the Call for Abstracts
+  page.
 - **YouTube:** once the ASTRA channel exists, add its address to `youtube:`
   and a YouTube link appears in the header and on the Contact page.
 
@@ -231,6 +249,34 @@ recordings:
     youtube: def456UVW
 ```
 
+**News articles** (shown on the year's archive page, and the newest one on the
+Home page):
+
+```yaml
+news:
+  - title: ASTRA Workshop Takes Eagles Through the Many Worlds of the Space Industry
+    source: Embry-Riddle News
+    date: October 23, 2026
+    url: https://erau.edu/about/news-and-stories/news/...
+    summary: One sentence about the article.
+```
+
+**Sponsors and partners:** each group has a heading and a list of names. Add,
+rename or remove groups as needed; they are shown in this order.
+
+```yaml
+sponsors:
+  - group: Sponsors
+    names:
+      - Star Catcher
+  - group: Refreshment Sponsors
+    names:
+      - Copper Moon Coffee
+  - group: Partners
+    names:
+      - BRPH
+```
+
 **Sponsor logos:** upload the logo (PNG or SVG with a transparent background
 works best) to `public/images/sponsors/`, then change the sponsor's line from
 just a name to:
@@ -256,8 +302,9 @@ time.
 2. **Archive 2027.** In `2027.yaml`, change `status: upcoming` to
    `status: past`, then add the archive parts. The easiest way is to copy
    these sections from `2026.yaml` and edit them: `theme_line`, `location`,
-   `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `photos`,
-   `program` (with `timezone` and `days`), `speakers`, `panels`,
+   `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `news`, `photos`,
+   `program` (with `timezone` and `days`), `speakers`, `panels` (each with
+   its `panelists` as "Name, Organization" and a `moderator`),
    `recordings_note`, `recordings` and `sponsors`. The abstracts, registration
    and sponsorship sections can stay; they are ignored for past years.
 3. **Update the announcement bar** in `site.yaml` (`bold: ASTRA 2028`,

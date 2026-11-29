@@ -4,7 +4,7 @@
    One page per data file with "status: past". The whole page uses the archive
    colors, so it never reads as current information.
    1. Archive notice      tells visitors this is a past workshop
-   2. Banner              dates, venue, numbers
+   2. Banner              dates, venue, numbers, news coverage
    3. Tabs                Program · Speakers and Panels · Recordings · Sponsors
    ============================================================================= */
 import Page from '../../layouts/Page.astro';
@@ -67,6 +67,17 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
           {edition.stats.map((stat) => <div class="stat"><b>{stat.value}</b><span>{stat.label}</span></div>)}
         </div>
       )}
+      {edition.news.length > 0 && (
+        <div class="news-list">
+          {edition.news.map((story) => (
+            <article class="news-card">
+              <p class="label">In the News · {[story.source, story.date].filter(Boolean).join(' · ')}</p>
+              <h2 class="h3"><a href={story.url}>{story.title}<Icon name="external" /></a></h2>
+              {story.summary && <p class="muted small">{story.summary}</p>}
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   </header>
 
@@ -113,6 +124,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
                         <span class="what">
                           <strong>{session.title}</strong>
                           {session.who && <span>{session.who}</span>}
+                          {session.moderator && <span>Moderator: {session.moderator}</span>}
                         </span>
                         {session.kind !== 'Break' && <span class={kindClass(session.kind)}>{session.kind}</span>}
                       </li>
@@ -128,7 +140,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
         <div role="tabpanel" id="panel-speakers" aria-labelledby="tab-speakers" hidden="until-found">
           <div class="stack-lg" style="gap: clamp(36px, 5vw, 60px);">
             <div class="stack" style="gap: 20px;">
-              <h2 class="h2">Keynote and Invited Speakers</h2>
+              <h2 class="h2">Keynote and Featured Speakers</h2>
               <ul class="people" style="grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));">
                 {edition.speakers.map((person) => (
                   <li class="person">
@@ -147,7 +159,14 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
                     <article class="card">
                       <span class="mono" style="color: #6A4D14;">{panel.label}</span>
                       <h3 class="h3">{panel.title}</h3>
-                      <p>{panel.people}</p>
+                      {panel.panelists.length > 0
+                        ? (
+                          <ul class="panelists">
+                            {panel.panelists.map((person) => <li><strong>{person.name}</strong>{person.org && <span>{person.org}</span>}</li>)}
+                          </ul>
+                        )
+                        : panel.people && <p>{panel.people}</p>}
+                      {panel.moderator && <p class="small">Moderator: {panel.moderator}</p>}
                     </article>
                   ))}
                 </div>
@@ -191,7 +210,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
         <!-- Sponsors -->
         <div role="tabpanel" id="panel-sponsors" aria-labelledby="tab-sponsors" hidden="until-found">
           <div class="stack" style="gap: 20px;">
-            <h2 class="h2">Thank You to Our {edition.year} Sponsors</h2>
+            <h2 class="h2">Thank You to Our {edition.year} Sponsors and Partners</h2>
             <SponsorTiers groups={edition.sponsors} />
           </div>
         </div>

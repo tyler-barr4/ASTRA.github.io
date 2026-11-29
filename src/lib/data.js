@@ -25,6 +25,26 @@ export function link(path = '') {
   return BASE + '/' + String(path).replace(/^\//, '');
 }
 
+/* ---- Photos and logos ----------------------------------------------------------
+   site.yaml names a file ("di-wu.jpg"); the file lives in src/assets/people/ or
+   src/assets/labs/, where the build resizes and compresses it. */
+const peoplePhotos = import.meta.glob('../assets/people/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
+const labLogos = import.meta.glob('../assets/labs/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
+
+export function photoOf(file) {
+  if (!file) return undefined;
+  const image = peoplePhotos[`../assets/people/${file}`];
+  if (!image) fail('src/data/site.yaml', `the photo "${file}" is not in src/assets/people/.`);
+  return image;
+}
+
+export function logoOf(file) {
+  if (!file) return undefined;
+  const image = labLogos[`../assets/labs/${file}`];
+  if (!image) fail('src/data/site.yaml', `the logo "${file}" is not in src/assets/labs/.`);
+  return image;
+}
+
 /* ---- Small helpers ----------------------------------------------------------- */
 const text = (value) => (value === undefined || value === null ? '' : String(value).trim());
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -69,17 +89,32 @@ export const site = {
   youtube: text(rawSite.youtube),
   mission: text(rawSite.mission),
   missionMore: text(rawSite.mission_more),
+  why: list(rawSite.why).map(text).filter(Boolean),
   audience: list(rawSite.audience).map(text),
+  themeAreas: list(rawSite.theme_areas).map((area) => ({
+    name: text(area.name),
+    items: list(area.items).map(text).filter(Boolean),
+  })),
   topics: list(rawSite.topics).map(text),
+  hostsIntro: text(rawSite.hosts_intro),
   hosts: list(rawSite.hosts).map((host) => ({
     name: text(host.name),
+    fullName: text(host.full_name),
+    lead: text(host.lead),
+    logo: text(host.logo),
     description: text(host.description),
     website: text(host.website),
+    linkedin: text(host.linkedin),
   })),
   organizers: list(rawSite.organizers).map((person) => ({
     name: text(person.name),
     role: text(person.role),
+    title: text(person.title),
+    photo: text(person.photo),
+    linkedin: text(person.linkedin),
     email: text(person.email),
+    contactFor: text(person.contact_for),
+    bio: list(person.bio).map(text).filter(Boolean),
     initials: initials(person.name),
   })),
   formsEndpoint: text(rawSite.forms?.endpoint),
@@ -174,7 +209,13 @@ function readEdition(path, source) {
         theme: text(day.theme),
         sessions: list(day.sessions).map((session) => {
           const kind = text(session.kind) || 'Session';
-          return { time: text(session.time), title: text(session.title), who: text(session.who), kind };
+          return {
+            time: text(session.time),
+            title: text(session.title),
+            who: text(session.who),
+            moderator: text(session.moderator),
+            kind,
+          };
         }),
       })),
     },
@@ -186,7 +227,24 @@ function readEdition(path, source) {
       photo: text(person.photo),
       initials: initials(person.name),
     })),
-    panels: list(raw.panels).map((panel) => ({ label: text(panel.label), title: text(panel.title), people: text(panel.people) })),
+    panels: list(raw.panels).map((panel) => ({
+      label: text(panel.label),
+      title: text(panel.title),
+      // Each panelist is "Name, Organization"
+      panelists: list(panel.panelists).map((entry) => {
+        const [name, ...org] = text(entry).split(',');
+        return { name: name.trim(), org: org.join(',').trim() };
+      }),
+      people: text(panel.people),
+      moderator: text(panel.moderator),
+    })),
+    news: list(raw.news).map((story) => ({
+      title: text(story.title),
+      source: text(story.source),
+      date: text(story.date),
+      url: text(story.url),
+      summary: text(story.summary),
+    })).filter((story) => story.title && story.url),
     recordingsNote: text(raw.recordings_note),
     recordings: list(raw.recordings).map((video) => ({ title: text(video.title), youtube: text(video.youtube) })),
     sponsors: sponsorGroups(raw.sponsors),

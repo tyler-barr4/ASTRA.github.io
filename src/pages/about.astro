@@ -2,23 +2,26 @@
 /* =============================================================================
    ABOUT (the workshop series, not one year)
    1. Page header
-   2. Mission + who attends            site.yaml: mission, audience
-   3. Topic areas                      site.yaml: topics
-   4. ASTRA through the years          one entry per file in src/data/editions/
-   5. Hosts                            site.yaml: hosts
-   6. Organizing team                  site.yaml: organizers
+   2. Mission, why ASTRA, who attends   site.yaml: mission, why, audience
+   3. The four themes                   site.yaml: theme_areas
+   4. ASTRA through the years           one entry per file in src/data/editions/
+   5. Hosts                             site.yaml: hosts_intro, hosts
+   6. Organizing team                   site.yaml: organizers
    7. Contact prompt
    ============================================================================= */
+import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import PageHead from '../components/PageHead.astro';
 import Icon from '../components/Icon.astro';
-import { site, editions, link } from '../lib/data.js';
+import { site, editions, link, photoOf, logoOf } from '../lib/data.js';
 
 // Oldest first, so the timeline reads left to right
 const timeline = [...editions].sort((a, b) => a.year - b.year);
-const pad = (n: number) => String(n).padStart(2, '0');
 const numberWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
+
+const slug = (name: string) => name.toLowerCase().replace(/^dr\.?\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 ---
 <Page title="About" description="About the ASTRA Workshop: its mission, topic areas, history, hosting labs and organizing team." current="about">
   <!-- 1. Page header -->
@@ -36,6 +39,12 @@ const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
         <p class="label" id="mission-title">Mission</p>
         <p class="statement">{site.mission}</p>
         <p class="body">{site.missionMore}</p>
+        {site.why.length > 0 && (
+          <div class="stack" style="gap: 12px;">
+            <h2 class="h3">Why ASTRA</h2>
+            {site.why.map((paragraph) => <p class="body">{paragraph}</p>)}
+          </div>
+        )}
       </div>
       <aside class="side-card" aria-labelledby="who-title">
         <h2 class="h3" id="who-title">Who Attends</h2>
@@ -46,19 +55,27 @@ const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
     </div>
   </section>
 
-  <!-- 3. Topic areas -->
-  <section class="section band-mist" aria-labelledby="topics-title">
-    <div class="container">
-      <div class="section-head">
-        <p class="label">Topic Areas</p>
-        <h2 class="statement" id="topics-title">What the workshop covers.</h2>
+  <!-- 3. The four themes -->
+  {site.themeAreas.length > 0 && (
+    <section class="section band-mist" aria-labelledby="themes-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="label">Workshop Themes</p>
+          <h2 class="statement" id="themes-title">What the workshop covers.</h2>
+        </div>
+        <div class="theme-grid">
+          {site.themeAreas.map((area) => (
+            <article class="card">
+              <h3 class="h3">{area.name}</h3>
+              <ul class="bullets small">
+                {area.items.map((item) => <li>{item}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
       </div>
-      <ol class="index">
-        {site.topics.map((topic, index) => <li><span class="mono">{pad(index + 1)}</span>{topic}</li>)}
-      </ol>
-      <p class="small muted" style="margin-top: 20px;">Topic areas are reviewed for each workshop, so this list can change from year to year.</p>
-    </div>
-  </section>
+    </section>
+  )}
 
   <!-- 4. Through the years -->
   <section class="section" aria-labelledby="years-title">
@@ -90,17 +107,28 @@ const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
       <div class="section-head">
         <p class="label">Hosted By</p>
         <h2 class="statement" id="hosts-title">{labCount} {site.hosts.length === 1 ? 'lab' : 'labs'} at {site.university}.</h2>
+        {site.hostsIntro && <p class="body">{site.hostsIntro}</p>}
       </div>
       <div class="cols-2">
-        {site.hosts.map((host) => (
-          <article class="panel">
-            <h3 class="h2" translate="no">{host.name}</h3>
-            <p class="muted">{host.description || `${site.university}, ${site.city}`}</p>
-            {host.website && (
-              <a class="arrow-link" href={host.website}>{host.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} <Icon name="external" /></a>
-            )}
-          </article>
-        ))}
+        {site.hosts.map((host) => {
+          const logo = logoOf(host.logo);
+          return (
+            <article class="panel lab">
+              {logo && <Image class="lab-logo" src={logo} alt={`${host.name} logo`} height={96} densities={[1, 2]} loading="lazy" />}
+              <header class="stack" style="gap: 4px;">
+                <h3 class="h2" translate="no">{host.name}</h3>
+                {(host.fullName || host.lead) && <p class="muted small">{[host.fullName, host.lead].filter(Boolean).join(' · ')}</p>}
+              </header>
+              <p>{host.description || `${site.university}, ${site.city}`}</p>
+              {(host.website || host.linkedin) && (
+                <footer class="cluster" style="gap: 10px 24px;">
+                  {host.website && <a class="arrow-link" href={host.website}>{shortUrl(host.website)} <Icon name="external" /></a>}
+                  {host.linkedin && <a class="arrow-link" href={host.linkedin}>LinkedIn<span class="visually-hidden"> page of {host.name}</span> <Icon name="external" /></a>}
+                </footer>
+              )}
+            </article>
+          );
+        })}
       </div>
     </div>
   </section>
@@ -110,17 +138,45 @@ const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
     <div class="container">
       <div class="section-head">
         <p class="label">Organizing Team</p>
-        <h2 class="statement" id="chairs-title">Workshop co-chairs.</h2>
+        <h2 class="statement" id="chairs-title">Meet the workshop co-chairs.</h2>
       </div>
-      <ul class="people">
-        {site.organizers.map((person) => (
-          <li class="person">
-            <span class="avatar" aria-hidden="true">{person.initials}</span>
-            <span class="person-text"><strong translate="no">{person.name}</strong><span>{person.role}</span></span>
-          </li>
-        ))}
+      <ul class="team">
+        {site.organizers.map((person) => {
+          const photo = photoOf(person.photo);
+          const id = `person-${slug(person.name)}`;
+          return (
+            <li>
+              <article class="bio-card" aria-labelledby={id}>
+                {photo
+                  ? <Image src={photo} alt={`Portrait of ${person.name}`} width={140} densities={[1, 2]} loading="lazy" />
+                  : <span class="avatar" aria-hidden="true">{person.initials}</span>}
+                <header>
+                  <h3 class="h3" id={id} translate="no">{person.name}</h3>
+                  <p class="bio-role">{person.role}</p>
+                  {person.title && <p class="muted small">{person.title}</p>}
+                </header>
+                {person.bio.length > 0 && (
+                  <div class="bio-text">
+                    <p>{person.bio[0]}</p>
+                    {person.bio.length > 1 && (
+                      <details class="bio-more">
+                        <summary>Read full bio<span class="visually-hidden"> of {person.name}</span></summary>
+                        {person.bio.slice(1).map((paragraph) => <p>{paragraph}</p>)}
+                      </details>
+                    )}
+                  </div>
+                )}
+                {(person.linkedin || person.email) && (
+                  <footer class="cluster" style="gap: 8px 22px;">
+                    {person.linkedin && <a class="arrow-link" href={person.linkedin}>LinkedIn<span class="visually-hidden"> profile of {person.name}</span> <Icon name="external" /></a>}
+                    {person.email && <a class="text-link small" href={`mailto:${person.email}`} translate="no">{person.email}</a>}
+                  </footer>
+                )}
+              </article>
+            </li>
+          );
+        })}
       </ul>
-      <p class="small muted" style="margin-top: 20px;">Photos and short bios will be added.</p>
     </div>
   </section>
 

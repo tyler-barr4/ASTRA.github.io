@@ -4,7 +4,8 @@
 #  This file fills the ASTRA 2026 archive page (/past-workshops/2026/), its
 #  card on the Past Workshops page, the "Most Recent Workshop" section on the
 #  Home page and the past sponsors on the Sponsorship page.
-#  Source: ASTRA_Workshop_2026_Trifold_Final.pptx
+#  Sources: the finalized agenda and speaker lineup from the 2026 workshop
+#  website, and the Embry-Riddle news story about the workshop.
 # =============================================================================
 
 year: 2026
@@ -18,7 +19,7 @@ short_location: Daytona Beach, FL
 # Archive banner
 theme_line: Shaping the future of intelligent and sustainable space operations.
 dates: October 8–9, 2026
-venue: Henderson Welcome Center Ballroom, Embry-Riddle Aeronautical University
+venue: Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University
 location: Daytona Beach, Florida
 hosted_by: XDLab and SRGE Lab
 
@@ -30,21 +31,39 @@ stats:
     label: Keynotes
   - value: 6
     label: Panels
-  - value: 10
-    label: Keynote and Invited Speakers
+  - value: 39
+    label: Speakers and Panelists
 
 # One line for the timeline on the About page
 summary: The first ASTRA Workshop. October 8–9 at Embry-Riddle Aeronautical University in Daytona Beach, Florida.
 
 # Card on the Past Workshops page
 card_title: The first ASTRA Workshop
-card_text: Two days, two keynotes and six panels at Embry-Riddle Aeronautical University.
+card_text: Two days, two keynotes, six panels and 39 speakers and panelists at Embry-Riddle Aeronautical University.
 
 # "Most Recent Workshop" on the Home page
 recap: >-
   The first ASTRA Workshop took place October 8–9, 2026 at Embry-Riddle
-  Aeronautical University in Daytona Beach, Florida. Thank you to everyone who
-  joined us.
+  Aeronautical University in Daytona Beach, Florida, bringing together
+  researchers, students, industry, government and policy leaders. Thank you to
+  everyone who joined us.
+
+# -----------------------------------------------------------------------------
+#  In the news. Shown on the archive page and the Home page.
+#    - title: Headline of the story
+#      source: Who published it
+#      date: October 23, 2026
+#      url: https://...
+#      summary: One sentence about the story (optional)
+# -----------------------------------------------------------------------------
+news:
+  - title: ASTRA Workshop Takes Eagles Through the Many Worlds of the Space Industry
+    source: Embry-Riddle News
+    date: October 23, 2026
+    url: https://erau.edu/about/news-and-stories/news/astra-workshop-takes-eagles-through-the-many-worlds-of-the-space-industry
+    summary: >-
+      Embry-Riddle’s story on the workshop, from the opening keynote to the
+      student research showcase and the aerospace workforce session.
 
 # -----------------------------------------------------------------------------
 #  Event photos (Home page). Put the image files in public/images/2026/ and
@@ -56,73 +75,186 @@ recap: >-
 photos: []
 
 # -----------------------------------------------------------------------------
-#  Program. kind is one of: Keynote, Panel, Talk, Session, Break.
-#  "who" is optional.
+#  Program, from the finalized agenda.
+#  kind is the small label on the right, for example Keynote, Panel, Talk.
+#  kind: Break shows the row in grey with no label. "who" and "moderator"
+#  are optional.
 # -----------------------------------------------------------------------------
 program:
   timezone: All times Eastern
   days:
     - button: Day 1 · Thu, Oct 8
       title: Day 1 · Thursday, October 8
-      theme: Intelligent systems, orbital operations and the space economy
+      theme: Intelligent Systems, Orbital Operations and the Space Economy
       sessions:
-        - { time: "7:45 AM", title: Registration and coffee, kind: Break }
-        - { time: "8:30 AM", title: Opening remarks, who: Organizing team and Dean Jim Gregory, kind: Session }
-        - { time: "9:00 AM", title: Developing the future of space, who: "Melissa Patton, Space Grove Ventures", kind: Keynote }
-        - { time: "9:30 AM", title: "Panel 1: AI for space operations", who: "Amit Jain, Rama Afullo, Minh Nguyen, Aleksandr Kazachkov, Trevor Perrott", kind: Panel }
-        - { time: "10:15 AM", title: Coffee and networking, kind: Break }
-        - { time: "10:45 AM", title: AI data centers and parabolic flight, who: "Rama Afullo, Satlyt · Robert Ward, Mu-g Technologies", kind: Talk }
-        - { time: "11:10 AM", title: Fireside chat, who: "Aiden O’Leary, Star Catcher", kind: Talk }
-        - { time: "11:45 AM", title: Launch Is Not Solved, who: "Kyra Jorgensen, Stoke Space", kind: Talk }
-        - { time: "12:30 PM", title: Lunch and sponsor networking, kind: Break }
-        - { time: "1:30 PM", title: "Panel 2: Operating in a crowded orbit", who: "Hang Woon Lee, Carolin E. Frueh, Kathleen Brett, Katherine Melbourne", kind: Panel }
-        - { time: "2:15 PM", title: Beyond the Flight, who: "Robert Ferl, University of Florida", kind: Talk }
-        - { time: "3:00 PM", title: Coffee and networking, kind: Break }
-        - { time: "3:30 PM", title: "Panel 3: Commercial space and innovation", who: "Cassie Lee, Tyler Sirois, Stephanie Wheeler, Cliff Higgins, Robert Fabian", kind: Panel }
-        - { time: "4:15 PM", title: Aerospace workforce session, who: Burt Dicht and Isabella Trezza, kind: Session }
-        - { time: "4:50 PM", title: Space Needs a Translator, who: "Camille Bergin, Star Catcher", kind: Talk }
-        - { time: "5:30 PM", title: Closing remarks, kind: Session }
+        - { time: "11:45 AM", title: Registration, kind: Break }
+        - time: "12:00 PM"
+          title: "Opening Remarks: Why ASTRA, Why ERAU, Why Now"
+          who: "ASTRA organizing team (Kyah Adams, Tyler Barr, Cagri Kilic, Di Wu) and Jim Gregory, Dean of the College of Engineering, Embry-Riddle Aeronautical University"
+          kind: Session
+        - time: "12:15 PM"
+          title: "Developing the Future of Space: AI, Technology, Robotics, and the Next Generation of Operations"
+          who: "Dr. Melissa Patton, Space Grove Ventures"
+          kind: Keynote
+        - time: "12:40 PM"
+          title: "Panel 1: Artificial Intelligence for Space Operations"
+          who: "Amit Jain, Rama Afullo, Minh Nguyen, Aleksandr Kazachkov, Trevor Perrott"
+          moderator: "Dr. Roberto Cuéllar, Embry-Riddle Aeronautical University"
+          kind: Panel
+        - { time: "1:15 PM", title: Coffee and networking break, kind: Break }
+        - time: "1:25 PM"
+          title: "Space Situational Awareness, Digital Twins, Robotics, and Decision Support for Space Sustainability"
+          who: "Rama Afullo, Satlyt: Virtual AI data centers in space · Robert Ward, Mu-g Technologies: Reestablishing parabolic flight"
+          kind: Technical Session
+        - time: "1:45 PM"
+          title: "Debris, Data Centers and Global Internet: A Sustainable Orbital Future with Power Beaming"
+          who: "Aiden O’Leary, Star Catcher, with Kyah Adams, XDLab"
+          kind: Fireside Chat
+        - time: "2:15 PM"
+          title: "Building AI-Readable Worlds: Geospatial Intelligence, Digital Twins, and the Future of Decision-Making"
+          who: "Andrey Kirsanov, SynPlanet"
+          kind: Talk
+        - time: "2:50 PM"
+          title: "Panel 2: Operating in a Crowded Orbit: Space Traffic, Sustainability, and Space Operations"
+          who: "Hang Woon Lee, Carolin E. Frueh, Kathleen Brett, Katherine Melbourne"
+          moderator: "Susan Amat, Venture Hive"
+          kind: Panel
+        - time: "3:25 PM"
+          title: "Beyond the Flight: Science, Discovery, and the Future of Commercial Space"
+          who: "Robert Ferl, University of Florida"
+          kind: Featured Talk
+        - { time: "4:00 PM", title: Afternoon coffee break, kind: Break }
+        - time: "4:10 PM"
+          title: "Panel 3: Commercial Space, Startups, and Innovation Pathways"
+          who: "Cassie Lee, Tyler Sirois, Stephanie Wheeler, Cliff Higgins, Robert Fabian"
+          moderator: "Stephanie Miller, Embry-Riddle Aeronautical University"
+          kind: Panel
+        - time: "4:45 PM"
+          title: "Building the Future Aerospace Workforce"
+          who: "Burt Dicht, National Space Society · Isabella Trezza, NASA Ames Research Center"
+          kind: Career Session
+        - time: "5:15 PM"
+          title: "Space Needs a Translator: Communication, Commercialization, and the Next Generation"
+          who: "Camille Bergin, Star Catcher"
+          kind: Closing Plenary
+        - { time: "5:45 PM", title: Day 1 closing remarks, kind: Session }
     - button: Day 2 · Fri, Oct 9
       title: Day 2 · Friday, October 9
-      theme: Robotics, responsible innovation and resilient space operations
+      theme: Robotics, Responsible Innovation, and Resilient Space Operations
       sessions:
-        - { time: "8:15 AM", title: Doors open and coffee social, kind: Break }
-        - { time: "9:00 AM", title: Day 2 welcome, kind: Session }
-        - { time: "9:10 AM", title: System 3 Judgment, who: "Tim Chrisman, TENET Intelligence", kind: Keynote }
-        - { time: "10:00 AM", title: "Panel 4: Policy and governance", who: "Kim Kendall, Michelle L.D. Hanlon, Sonja Schmer-Galunder, Alain Berinstain, Miles Lifson", kind: Panel }
-        - { time: "11:00 AM", title: Coffee and networking, kind: Break }
-        - { time: "11:30 AM", title: "Panel 5: Space robotics and autonomy", who: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan", kind: Panel }
+        - { time: "8:15 AM", title: Doors open and morning coffee social, kind: Break }
+        - { time: "9:00 AM", title: "Day 2 Welcome: Technology to Responsible Implementation", kind: Session }
+        - time: "9:10 AM"
+          title: "System 3 Judgment for AI-Enabled Space Operations: A Governance Architecture for Thinking With Machines Without Surrendering Human Judgment"
+          who: "Tim Chrisman, TENET Intelligence"
+          kind: Keynote
+        - time: "10:00 AM"
+          title: "Panel 4: Space Policy, Governance and the Future Regulatory Environment"
+          who: "Kim Kendall, Michelle L.D. Hanlon, Sonja Schmer-Galunder, Kenneth Hamner, Miles Lifson"
+          moderator: "Trevor Simoneau, Embry-Riddle Aeronautical University"
+          kind: Panel
+        - { time: "11:00 AM", title: Coffee and networking break, kind: Break }
+        - time: "11:30 AM"
+          title: "Panel 5: Space Robotics, Autonomy, and Future Space Systems"
+          who: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan"
+          kind: Panel
         - { time: "12:15 PM", title: Lunch, kind: Break }
-        - { time: "12:45 PM", title: Student posters and judging, kind: Session }
-        - { time: "1:30 PM", title: "Panel 6: Resilient space operations", who: "Matthew Reinhart, Muhammed Hunain, Dillon Cox, Pete Muend", kind: Panel }
-        - { time: "2:15 PM", title: Engineering the Mission, who: "Travis Hobbs, Skyward Dynamics", kind: Talk }
-        - { time: "3:00 PM", title: Coffee and tea break, kind: Break }
-        - { time: "4:15 PM", title: Always More to Learn, who: "Sierra Calhoun-Pollard, University of Florida", kind: Talk }
-        - { time: "5:00 PM", title: Awards and final remarks, kind: Session }
+        - { time: "12:45 PM", title: "Student Research Showcase: poster session", kind: Session }
+        - { time: "1:30 PM", title: "Research, sponsor and exhibitor networking", kind: Networking }
+        - time: "1:30 PM"
+          title: "Panel 6: Resilient Space Operations and Operational Challenges"
+          who: "Matthew Reinhart, Hari Mahesh, Dillon Cox, Pete Muend, Scott Ariotti"
+          moderator: "Sean Crouse, Embry-Riddle Aeronautical University"
+          kind: Panel
+        - time: "2:15 PM"
+          title: "Engineering the Mission: Lessons from a Year in Aerospace Innovation"
+          who: "Travis Hobbs, Skyward Dynamics"
+          kind: Featured Talk
+        - { time: "3:00 PM", title: Afternoon coffee and tea break, kind: Break }
+        - time: "4:15 PM"
+          title: "Always More to Learn: Leadership, Curiosity, and the Next Era of Space"
+          who: "Sierra Calhoun-Pollard, University of Florida"
+          kind: Closing Plenary
+        - time: "5:00 PM"
+          title: Final remarks
+          who: "Student presentation recognition, sponsor acknowledgments, proceedings announcement and future collaboration opportunities"
+          kind: Session
 
 # -----------------------------------------------------------------------------
-#  Keynote and invited speakers. To add a headshot, put the image in
-#  public/images/2026/speakers/ and add a line like  photo: /images/2026/speakers/melissa-patton.jpg
+#  Keynote and featured speakers (sessions other than panels). To add a
+#  headshot, put the image in public/images/2026/speakers/ and add a line like
+#  photo: /images/2026/speakers/melissa-patton.jpg
 # -----------------------------------------------------------------------------
 speakers:
-  - { name: Melissa Patton, org: Space Grove Ventures, talk: "Keynote: Developing the future of space" }
-  - { name: Tim Chrisman, org: TENET Intelligence, talk: "Keynote: System 3 Judgment" }
-  - { name: Rama Afullo, org: Satlyt, talk: AI data centers and parabolic flight }
-  - { name: Robert Ward, org: Mu-g Technologies, talk: AI data centers and parabolic flight }
-  - { name: Aiden O’Leary, org: Star Catcher, talk: Fireside chat }
-  - { name: Kyra Jorgensen, org: Stoke Space, talk: Launch Is Not Solved }
-  - { name: Robert Ferl, org: University of Florida, talk: Beyond the Flight }
-  - { name: Camille Bergin, org: Star Catcher, talk: Space Needs a Translator }
-  - { name: Travis Hobbs, org: Skyward Dynamics, talk: Engineering the Mission }
-  - { name: Sierra Calhoun-Pollard, org: University of Florida, talk: Always More to Learn }
+  - { name: Dr. Melissa Patton, org: Space Grove Ventures, talk: "Opening keynote: Developing the Future of Space" }
+  - { name: Tim Chrisman, org: TENET Intelligence, talk: "Morning keynote: System 3 Judgment for AI-Enabled Space Operations" }
+  - { name: Rama Afullo, org: Satlyt, talk: "Technical session: Virtual AI data centers in space" }
+  - { name: Robert Ward, org: Mu-g Technologies, talk: "Technical session: Reestablishing parabolic flight" }
+  - { name: Aiden O’Leary, org: Star Catcher, talk: "Fireside chat: Debris, Data Centers and Global Internet" }
+  - { name: Andrey Kirsanov, org: SynPlanet, talk: Building AI-Readable Worlds }
+  - { name: Robert Ferl, org: University of Florida, talk: "Featured talk: Beyond the Flight" }
+  - { name: Burt Dicht, org: National Space Society, talk: Building the Future Aerospace Workforce }
+  - { name: Isabella Trezza, org: NASA Ames Research Center, talk: Building the Future Aerospace Workforce }
+  - { name: Camille Bergin, org: Star Catcher, talk: "Day 1 closing plenary: Space Needs a Translator" }
+  - { name: Travis Hobbs, org: Skyward Dynamics, talk: "Featured talk: Engineering the Mission" }
+  - { name: Sierra Calhoun-Pollard, org: University of Florida, talk: "Closing plenary: Always More to Learn" }
 
+# -----------------------------------------------------------------------------
+#  Panels. Each panelist is "Name, Organization". "moderator" is optional.
+# -----------------------------------------------------------------------------
 panels:
-  - { label: Panel 1, title: AI for space operations, people: "Amit Jain, Rama Afullo, Minh Nguyen, Aleksandr Kazachkov, Trevor Perrott" }
-  - { label: Panel 2, title: "Crowded orbit: traffic, sustainability and operations", people: "Hang Woon Lee, Carolin E. Frueh, Kathleen Brett, Katherine Melbourne" }
-  - { label: Panel 3, title: Commercial space and innovation, people: "Cassie Lee, Tyler Sirois, Stephanie Wheeler, Cliff Higgins, Robert Fabian" }
-  - { label: Panel 4, title: "Policy, governance and regulation", people: "Kim Kendall, Michelle L.D. Hanlon, Sonja Schmer-Galunder, Alain Berinstain, Miles Lifson" }
-  - { label: Panel 5, title: "Space robotics, autonomy and future systems", people: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan" }
-  - { label: Panel 6, title: Resilient space operations, people: "Matthew Reinhart, Muhammed Hunain, Dillon Cox, Pete Muend" }
+  - label: Panel 1
+    title: Artificial Intelligence for Space Operations
+    panelists:
+      - Amit Jain, MIT
+      - Rama Afullo, Satlyt
+      - Minh Nguyen, xOrbita
+      - Aleksandr Kazachkov, University of Florida
+      - Trevor Perrott, Censys Technologies
+    moderator: Dr. Roberto Cuéllar, Embry-Riddle Aeronautical University
+  - label: Panel 2
+    title: "Operating in a Crowded Orbit: Space Traffic, Sustainability, and Space Operations"
+    panelists:
+      - Hang Woon Lee, West Virginia University
+      - Carolin E. Frueh, Purdue University
+      - Kathleen Brett, Secure World Foundation
+      - Katherine Melbourne, The Aerospace Corporation
+    moderator: Susan Amat, Venture Hive
+  - label: Panel 3
+    title: Commercial Space, Startups, and Innovation Pathways
+    panelists:
+      - Cassie Lee, Star Catcher
+      - Tyler Sirois, Florida House of Representatives
+      - Stephanie Wheeler, BRPH
+      - Cliff Higgins, BRPH
+      - Robert Fabian, XStar Aviation
+    moderator: Stephanie Miller, Embry-Riddle Aeronautical University
+  - label: Panel 4
+    title: Space Policy, Governance and the Future Regulatory Environment
+    panelists:
+      - Kim Kendall, Florida House of Representatives
+      - Michelle L.D. Hanlon, University of Mississippi and For All Moonkind
+      - Sonja Schmer-Galunder, University of Florida
+      - Kenneth Hamner, University of South Florida
+      - Miles Lifson, The Aerospace Corporation
+    moderator: Trevor Simoneau, Embry-Riddle Aeronautical University
+  - label: Panel 5
+    title: Space Robotics, Autonomy, and Future Space Systems
+    panelists:
+      - Robert Katz, World Innovation Network
+      - Eric Jing Du, University of Florida
+      - Kostas Sierros, West Virginia University
+      - Praveen Elavazhagan, Cranfield University
+    moderator: ""
+  - label: Panel 6
+    title: Resilient Space Operations and Operational Challenges
+    panelists:
+      - Matthew Reinhart, Volusia County Council
+      - Hari Mahesh, Melagen Labs
+      - Dillon Cox, Sedaro
+      - Pete Muend, National Reconnaissance Office
+      - Scott Ariotti, DiSTI
+    moderator: Sean Crouse, Embry-Riddle Aeronautical University
 
 # -----------------------------------------------------------------------------
 #  Recordings. Add one entry per YouTube video; "youtube" is the video id, the
@@ -147,15 +279,17 @@ sponsors:
   - group: Sponsors
     names:
       - Star Catcher
-      - Coca-Cola Florida
-      - ClimaVision
-      - Vaya Space
-      - CareerSource FL
-      - BRPH
-      - Satlyt
-      - Copper Moon Coffee
-  - group: Refreshment Support
+      - Embry-Riddle Aeronautical University
+      - City of Daytona Beach
+  - group: Refreshment Sponsors
     names:
       - Copper Moon Coffee
       - Coca-Cola Florida
+  - group: Partners
+    names:
+      - BRPH
+      - ClimaVision
+      - Vaya Space
+      - CareerSource FL
+      - Satlyt
       - Red Bull Florida

@@ -6,13 +6,14 @@
       (status and headline: "sponsorship" in the next workshop's data file)
    3. Past sponsors (archive colors): one group per past workshop
    ============================================================================= */
+import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import PageHead from '../components/PageHead.astro';
 import Icon from '../components/Icon.astro';
 import SiteForm from '../components/SiteForm.astro';
 import FieldError from '../components/FieldError.astro';
 import SponsorTiers from '../components/SponsorTiers.astro';
-import { upcoming, pastEditions, contacts, link } from '../lib/data.js';
+import { upcoming, pastEditions, contacts, link, photoOf } from '../lib/data.js';
 
 const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 0);
 ---
@@ -37,12 +38,15 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
           <a class="btn btn-outline" href={link(upcoming.sponsorship.packet)} style="align-self: flex-start;">Sponsorship Packet <Icon name="arrow" class="arr" /></a>
         )}
         <ul class="people" style="grid-template-columns: 1fr;">
-          {contacts.map((person) => (
-            <li class="person">
-              <span class="avatar" aria-hidden="true">{person.initials}</span>
-              <span class="person-text"><strong translate="no">{person.name}</strong><a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></span>
-            </li>
-          ))}
+          {contacts.map((person) => {
+            const photo = photoOf(person.photo);
+            return (
+              <li class="person">
+                <span class="avatar" aria-hidden="true">{photo ? <Image src={photo} alt="" width={56} densities={[1, 2]} loading="lazy" /> : person.initials}</span>
+                <span class="person-text"><strong translate="no">{person.name}</strong>{person.contactFor && <span>{person.contactFor}</span>}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></span>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
@@ -87,8 +91,8 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
     <section class="theme-archive section" aria-labelledby={`past-${edition.year}-title`}>
       <div class="container">
         <div class="section-head">
-          <p class="label">Past Sponsors</p>
-          <h2 class="statement" id={`past-${edition.year}-title`}>Thank you to the sponsors of {edition.name}.</h2>
+          <p class="label">Past Sponsors and Partners</p>
+          <h2 class="statement" id={`past-${edition.year}-title`}>Thank you to the sponsors and partners of {edition.name}.</h2>
         </div>
         <SponsorTiers groups={edition.sponsors} />
         <a class="arrow-link" href={edition.urls.home} style="margin-top: 28px;">Visit the {edition.year} Archive <Icon name="arrow" /></a>

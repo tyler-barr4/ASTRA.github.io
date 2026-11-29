@@ -50,9 +50,32 @@ mission: >-
   ASTRA brings students, researchers, industry, government and policy leaders
   together to explore intelligent and sustainable space operations.
 mission_more: >-
-  The workshop connects technical research with commercial innovation,
-  responsible governance, and opportunities for the next generation of
-  aerospace professionals.
+  The mission of the ASTRA Workshop is to create an accessible,
+  interdisciplinary space where students, researchers, industry professionals,
+  policymakers, and innovators can come together to explore the future of
+  artificial intelligence, robotics, aerospace, and space sustainability.
+  Through technical sessions, research presentations, collaborative
+  discussions, and hands-on learning opportunities, the workshop aims to
+  encourage innovation while bridging the gap between engineering, policy,
+  business, and public engagement. ASTRA is designed to highlight emerging
+  technologies, support the next generation of leaders, and reinforce the idea
+  that the future of space and technology should be collaborative,
+  sustainable, and open to everyone.
+
+# "Why ASTRA" on the About page. One entry per paragraph.
+why:
+  - >-
+    The aerospace sector is rapidly changing as new technologies such as
+    artificial intelligence, robotics, autonomy, digital twins, and advanced
+    sensing become increasingly important. At the same time, growing concerns
+    surrounding orbital debris, space traffic management, sustainability, and
+    commercial space growth require stronger collaboration between engineers,
+    policymakers, researchers, and industry leaders.
+  - >-
+    ASTRA was created to help address these challenges by creating a space
+    where people from different backgrounds can come together to share ideas,
+    build partnerships, and discuss the future of intelligent and sustainable
+    space operations.
 
 # "Who Attends" on the About page
 audience:
@@ -62,7 +85,18 @@ audience:
   - Government
   - Policy leaders
 
-# Topic areas. Shown on the About page, and on the Call for Abstracts page
+# The four workshop themes, each with its focus areas (About page)
+theme_areas:
+  - name: AI and Intelligent Systems
+    items: [Machine learning, Decision-making, Digital twins, Simulation, AI explainability]
+  - name: Space Technology and Operations
+    items: [Space situational awareness, Orbital debris mitigation, Space traffic management, Commercial space, Future space systems]
+  - name: Robotics and Autonomy
+    items: [Autonomous systems, Robotics, "Guidance, navigation, and control", Sensing and perception, Human-machine teaming]
+  - name: Sustainability and Policy
+    items: [Sustainable space operations, Space governance, Space policy, National security, Workforce development]
+
+# Topic areas for abstract submissions. Shown on the Call for Abstracts page
 # unless that year's file lists its own topics.
 topics:
   - AI for space operations
@@ -74,33 +108,201 @@ topics:
   - Space biology
 
 # -----------------------------------------------------------------------------
-#  Hosting labs (About page). "description" is one sentence about the lab and
-#  "website" is its address. Leave either empty ("") to leave it off the page.
+#  Hosting labs (About page)
+#  "logo" is an image file in src/assets/labs/. "description" is a short
+#  paragraph about the lab. Leave any field empty ("") to leave it off the page.
 # -----------------------------------------------------------------------------
+hosts_intro: >-
+  XDLab and SRGE Lab are research laboratories within the College of
+  Engineering at Embry-Riddle Aeronautical University focused on emerging
+  aerospace technologies, artificial intelligence, robotics, sustainability,
+  and space operations. Together, the labs are committed to preparing the next
+  generation of aerospace leaders through hands-on research, industry
+  engagement, technical competitions, conferences, and interdisciplinary
+  collaboration. ASTRA was created as an extension of that mission, providing
+  a platform for students, researchers, industry professionals, and
+  policymakers to come together and discuss the future of aerospace.
+
 hosts:
   - name: XDLab
-    description: ""
+    full_name: XDLab Space Research Laboratory
+    lead: Led by Dr. Di Wu
+    logo: xdlab.jpg
+    description: >-
+      XDLab focuses on advanced aerospace systems, intelligent modeling, AI,
+      space sustainability, and future space operations. Much of the lab’s
+      work centers on applying artificial intelligence, simulation, and
+      data-driven approaches to complex aerospace problems, particularly in
+      areas such as orbital debris, space traffic management, autonomy, and
+      long-term sustainability of the space environment.
     website: https://xdlab.space/
+    linkedin: https://www.linkedin.com/company/xdlaberau/
   - name: SRGE Lab
-    description: ""
-    website: ""
+    full_name: Space Robotics and Generative Estimation Lab
+    lead: Led by Dr. Cagri Kilic
+    logo: srge-lab.png
+    description: >-
+      SRGE Lab focuses on robotics, autonomous systems, guidance, navigation,
+      control, advanced sensing, and emerging engineering technologies. The
+      lab supports hands-on work involving robotic systems, embedded
+      technologies, controls, and the integration of intelligent systems into
+      future aerospace and engineering applications.
+    website: https://srge-erau.github.io/
+    linkedin: https://www.linkedin.com/company/srge-erau/
 
 # -----------------------------------------------------------------------------
-#  Organizing team (About page). People with an email address are also listed
-#  as contacts on the Contact and Sponsorship pages and in the footer, and the
-#  website's forms are addressed to them.
+#  Organizing team (About page)
+#  "photo" is an image file in src/assets/people/. "bio" has one entry per
+#  paragraph; the first paragraph is always shown and the rest open with
+#  "Read full bio". People with an email address are also listed as contacts
+#  on the Contact and Sponsorship pages and in the footer, and the website's
+#  forms are addressed to them. "contact_for" says what to write to them about.
 # -----------------------------------------------------------------------------
 organizers:
-  - name: Kyah Adams
-    role: Co-Chair
-    email: adamsk31@my.erau.edu
-  - name: Tyler Barr
-    role: Co-Chair
-    email: barrt@my.erau.edu
-  - name: Dr. Cagri Kilic
-    role: Co-Chair
   - name: Dr. Di Wu
     role: Co-Chair
+    title: Assistant Professor of Aerospace Engineering · Director, XDLab
+    photo: di-wu.jpg
+    linkedin: https://www.linkedin.com/in/di-wu-13293893/
+    bio:
+      - >-
+        Dr. Di Wu is an Assistant Professor of Aerospace Engineering at
+        Embry-Riddle Aeronautical University and the director of XDLab. His
+        research focuses on space sustainability, orbital debris mitigation,
+        space situational awareness, artificial intelligence, autonomy,
+        robotics, and future space operations.
+      - >-
+        Dr. Wu’s work emphasizes the development of intelligent systems and
+        simulation-driven approaches for understanding and improving the
+        long-term sustainability of the space environment. His research often
+        combines orbital mechanics, AI, machine learning, Monte Carlo modeling,
+        optimization, chaos theory, and policy analysis to better understand
+        issues such as orbital congestion, collision risk, debris generation,
+        and space traffic management.
+      - >-
+        He also conducts research involving orbital mechanics, nonlinear
+        dynamics, chaos theory, trajectory design, guidance and control, and
+        advanced modeling techniques for future space systems. His work
+        explores how these concepts can be applied to improve prediction,
+        decision-making, and long-term planning for increasingly complex
+        orbital environments.
+      - >-
+        Through XDLab, Dr. Wu leads a wide range of interdisciplinary projects
+        involving space situational awareness, digital twins, intelligent
+        decision-making, robotics, and advanced aerospace technologies. He
+        mentors undergraduate and graduate students across research efforts
+        involving AI-enabled policy analysis, sustainable space operations,
+        autonomous systems, and future aerospace technologies.
+      - >-
+        In addition to his research activities, Dr. Wu actively supports
+        student engagement through technical competitions, conference
+        participation, industry collaboration, and workforce development
+        opportunities.
+  - name: Dr. Cagri Kilic
+    role: Co-Chair
+    title: Assistant Professor of Aerospace Engineering · Director, SRGE Lab
+    photo: cagri-kilic.jpg
+    linkedin: https://www.linkedin.com/in/kcagri/
+    bio:
+      - >-
+        Dr. Cagri Kilic is an Assistant Professor of Aerospace Engineering at
+        Embry-Riddle Aeronautical University and director of the Space
+        Robotics and Generative Estimation (SRGE) Lab. His research focuses on
+        space robotics, planetary rovers, autonomy, state estimation,
+        navigation, perception, planning, and robot-terrain interactions for
+        challenging environments such as the Moon and Mars.
+      - >-
+        Dr. Kilic specializes in developing localization, mapping, and
+        navigation methods for robotic systems operating in GNSS-denied
+        environments, with applications in planetary exploration, autonomous
+        navigation, and multi-robot systems. His work often combines LiDAR,
+        stereo cameras, inertial sensors, sensor fusion, perception algorithms,
+        and advanced estimation methods to improve the performance and
+        reliability of robotic systems in complex environments.
+      - >-
+        His research interests also include guidance, navigation, and control,
+        rover mobility, terrain interaction, embedded systems, autonomous
+        decision-making, and the integration of intelligent robotic systems
+        into future aerospace missions. Through SRGE Lab, he leads hands-on
+        projects involving rover platforms, quadruped robots, advanced sensing
+        systems, and robotics technologies for future exploration missions.
+      - >-
+        Dr. Kilic earned his Ph.D. in Aerospace Engineering from West Virginia
+        University, where his research focused on localization and mapping
+        methods for lunar and Martian rovers. He has received numerous honors,
+        including the Fulbright Scholarship, Statler Fellowship, and a NASA Jet
+        Propulsion Laboratory Visiting Student Research Program Fellowship.
+      - >-
+        In addition to his research activities, Dr. Kilic actively mentors
+        undergraduate and graduate students through technical competitions,
+        conference participation, research publications, and hands-on
+        engineering projects focused on robotics, autonomy, and future
+        aerospace systems.
+  - name: Kyah Adams
+    role: Co-Chair
+    title: Graduate Researcher · Outreach and Communications Coordinator, XDLab
+    photo: kyah-adams.jpg
+    linkedin: https://www.linkedin.com/in/kyah-adams/
+    email: adamsk31@my.erau.edu
+    contact_for: Sponsorship, partnerships, speakers and media
+    bio:
+      - >-
+        Kyah Adams is a graduate researcher at Embry-Riddle Aeronautical
+        University, where she is pursuing a Master of Space Operations degree
+        and is a member of XDLab. Her work focuses on space sustainability,
+        orbital debris mitigation, space situational awareness, artificial
+        intelligence, and policy.
+      - >-
+        Kyah’s research interests center on connecting engineering and policy
+        through simulation, AI-enabled decision-making, and sustainable space
+        operations. She is particularly interested in using AI, orbital
+        modeling, and policy analysis to better understand issues such as
+        orbital congestion, debris mitigation, collision risk, and the
+        long-term sustainability of the space environment.
+      - >-
+        Her work within XDLab includes research related to space situational
+        awareness, orbital debris modeling, governance, AI explainability,
+        digital twins, and future space traffic management concepts. She is
+        especially interested in helping bridge the gap between policymakers
+        and engineers by making technical systems and simulation outputs more
+        understandable and actionable for broader audiences.
+      - >-
+        In addition to her research responsibilities, Kyah leads outreach,
+        communications, branding, marketing, and sponsorship efforts for
+        XDLab. She plays a major role in conference planning, abstract
+        development, industry engagement, event organization, and partnership
+        outreach.
+      - >-
+        Kyah is also actively involved in conference presentations, workshop
+        development, and initiatives related to the future of the space
+        economy, sustainability, and intelligent space operations.
+  - name: Tyler Barr
+    role: Co-Chair
+    title: Undergraduate Researcher, XDLab
+    photo: tyler-barr.jpg
+    linkedin: https://www.linkedin.com/in/tbarr4/
+    email: barrt@my.erau.edu
+    contact_for: ""
+    bio:
+      - >-
+        Tyler Barr is an undergraduate student at Embry-Riddle Aeronautical
+        University pursuing a degree in Aerospace Engineering with an
+        Astronautics concentration. He is a researcher within XDLab, where his
+        work focuses on space sustainability, artificial intelligence-enabled
+        decision-making, AI explainability, guidance, navigation, and optimal
+        control systems.
+      - >-
+        Tyler’s research interests center on the development of intelligent
+        aerospace systems that can support more effective and interpretable
+        decision-making in complex operational environments. His work includes
+        the application of AI and advanced control methods to challenges
+        involving future space operations, sustainability, and autonomous
+        systems.
+      - >-
+        In addition to his academic and research responsibilities, Tyler
+        serves as a Staff Sergeant and A-10 crew chief in the Idaho National
+        Guard, where he supports aircraft maintenance and mission readiness
+        operations.
 
 # -----------------------------------------------------------------------------
 #  Forms (contact, sponsorship inquiry, abstract submission)

@@ -527,6 +527,61 @@ body { margin: 0; }
 .person-text span { font-size: 14.5px; line-height: 1.4; color: var(--muted-c); }
 .person-text em { font-size: 14px; line-height: 1.4; color: var(--muted-c); }
 
+/* Organizer cards (About page): photo, name and title, first bio paragraph,
+   the rest of the bio behind "Read full bio", then links.
+   Each list item is the size container, so the card lays itself out by its
+   own width: photo beside the name when narrow, photo in a side column when wide. */
+.team { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: clamp(20px, 3vw, 36px); }
+.team > li { container-type: inline-size; min-width: 0; }
+.bio-card {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 16px 20px; align-items: start; height: 100%;
+  padding: clamp(20px, 2.4vw, 28px); background: #FFFFFF; border: 1px solid var(--line); border-top: 3px solid var(--ink-c); border-radius: var(--radius);
+}
+.bio-card > img, .bio-card > .avatar { grid-column: 1; grid-row: 1; width: 100%; height: auto; aspect-ratio: 9 / 10; object-fit: cover; border-radius: var(--radius); background: var(--sky); }
+.bio-card > .avatar { border-radius: var(--radius); font-size: 22px; }
+.bio-card > header { grid-column: 2; grid-row: 1; align-self: center; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bio-card > .bio-text, .bio-card > footer { grid-column: 1 / -1; min-width: 0; }
+.bio-card > footer { grid-row: 3; }
+.bio-role { font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--label-c); }
+.bio-text { display: flex; flex-direction: column; gap: 12px; color: var(--text-c); }
+.bio-text p { max-width: 68ch; text-wrap: pretty; }
+.bio-more { display: flex; flex-direction: column; gap: 12px; }
+.bio-more summary { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; cursor: pointer; list-style: none; font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--link-c); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.bio-more summary::-webkit-details-marker { display: none; }
+.bio-more summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate .2s ease-out; }
+.bio-more[open] summary::after { rotate: -135deg; translate: 0 2px; }
+.bio-more[open] summary { margin-bottom: 4px; }
+.bio-more p + p { margin-top: 12px; }
+@container (width >= 520px) {
+  .bio-card { grid-template-columns: 140px minmax(0, 1fr); column-gap: 28px; }
+  .bio-card > img, .bio-card > .avatar { grid-row: 1 / span 3; }
+  .bio-card > header { align-self: start; }
+  .bio-card > .bio-text, .bio-card > footer { grid-column: 2; }
+}
+
+/* Workshop themes (About page) */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: clamp(24px, 3vw, 40px); }
+.theme-grid .bullets { gap: 8px; }
+.theme-grid .bullets li { color: var(--text-c); }
+
+/* News coverage of a past workshop (archive banner, Home page) */
+.news-list { display: grid; gap: 12px; max-width: 720px; margin-top: clamp(24px, 3vw, 36px); }
+.news-card { display: flex; flex-direction: column; gap: 6px; padding: 18px 22px; background: var(--tile-bg, #FFFFFF); border: 1px solid var(--line); border-left: 3px solid var(--ink-c); border-radius: var(--radius); }
+.news-card h2 a, .news-card h3 a { color: var(--ink-c); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.news-card h2 a:hover, .news-card h3 a:hover { text-decoration-color: currentColor; }
+.news-card a svg { display: inline; margin-left: 6px; vertical-align: 1px; }
+
+/* Panelists on a past workshop's Speakers and Panels tab */
+.panelists { display: flex; flex-direction: column; gap: 8px; }
+.panelists li { display: flex; flex-direction: column; line-height: 1.35; }
+.panelists strong { font-weight: 600; color: var(--ink-c); }
+.panelists span { font-size: 14.5px; color: var(--muted-c); }
+
+/* Hosting labs (About page) */
+.page .lab-logo { display: block; align-self: flex-start; width: auto; height: 96px; max-width: 100%; object-fit: contain; border-radius: var(--radius); }
+.lab > p { color: var(--text-c); max-width: 62ch; }
+.lab > footer { margin-top: auto; padding-top: 4px; }
+
 /* Simple card with a top rule */
 .card { display: flex; flex-direction: column; gap: 12px; padding: 26px 0 0; border-top: 3px solid var(--ink-c); min-width: 0; }
 .card p { color: var(--muted-c); }
