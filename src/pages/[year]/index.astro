@@ -1,0 +1,114 @@
+---
+/* =============================================================================
+   NEXT WORKSHOP · OVERVIEW   (address: /2027/)
+   The page is made for the year whose data file says "status: upcoming".
+   1. Intro
+   2. Four blocks: abstracts, registration, program, sponsorship, each with a
+      status label from the data file
+   3. Key dates ("key_dates" in the data file)
+   ============================================================================= */
+import Page from '../../layouts/Page.astro';
+import Icon from '../../components/Icon.astro';
+import { site, upcoming, latestPast, link } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return [{ params: { year: String(upcoming.year) } }];
+}
+---
+<Page title={upcoming.name} description={`${upcoming.name}, the next ASTRA Workshop: status, call for abstracts, registration and key dates.`} current="edition" edition="overview">
+  <!-- 1. Intro -->
+  <section class="section">
+    <div class="container split-wide">
+      <div class="stack-lg">
+        <p class="label">Overview</p>
+        <h1 class="display display-sm">The next ASTRA Workshop is being planned.</h1>
+        <p class="lede">Dates, venue and program details will be posted here as they are confirmed.</p>
+      </div>
+      <aside class="side-card" aria-labelledby="stay-title">
+        <h2 class="h3" id="stay-title">Stay Informed</h2>
+        <p class="small muted">Follow ASTRA on LinkedIn for updates, or write to the organizers with a question.</p>
+        <div class="link-list">
+          {site.linkedin && <a class="arrow-link" href={site.linkedin}>ASTRA on LinkedIn <Icon name="external" /></a>}
+          <a class="arrow-link" href={link('contact/')}>Contact the Organizers <Icon name="arrow" /></a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. Blocks -->
+  <section aria-label="What to expect" style="padding-bottom: clamp(56px, 7.5vw, 104px);">
+    <div class="container">
+      <div class="blocks">
+        <article class="block">
+          <div class="block-main">
+            <p class="label">Call for Abstracts</p>
+            <h2 class="statement">Present your work as a talk or a poster.</h2>
+            <p class="body">You choose the format when you submit. Topic areas and dates will be posted with the call.</p>
+          </div>
+          <div class="block-side">
+            <span class="status">{upcoming.abstracts.status}</span>
+            <a class="btn btn-outline" href={upcoming.urls.abstracts} style="margin-top: 10px; align-self: flex-start;">Call for Abstracts <Icon name="arrow" class="arr" /></a>
+          </div>
+        </article>
+
+        <article class="block">
+          <div class="block-main">
+            <p class="label">Registration</p>
+            <h2 class="statement">Registration will open on this site.</h2>
+            <p class="body">Passes are planned for students, academic and government attendees, and industry.</p>
+          </div>
+          <div class="block-side">
+            <span class="status">{upcoming.registration.status}</span>
+            <a class="btn btn-outline" href={upcoming.urls.registration} style="margin-top: 10px; align-self: flex-start;">Registration <Icon name="arrow" class="arr" /></a>
+          </div>
+        </article>
+
+        <article class="block">
+          <div class="block-main">
+            <p class="label">Program</p>
+            <h2 class="statement">The program will be published here.</h2>
+            {latestPast && <p class="body">For a sense of the format, see the program from {latestPast.name}.</p>}
+          </div>
+          <div class="block-side">
+            <span class="status">{upcoming.program.status}</span>
+            {latestPast && (
+              <a class="btn btn-outline" href={latestPast.urls.home} style="margin-top: 10px; align-self: flex-start;">See the {latestPast.year} Program <Icon name="arrow" class="arr" /></a>
+            )}
+          </div>
+        </article>
+
+        <article class="block">
+          <div class="block-main">
+            <p class="label">Sponsorship</p>
+            <h2 class="statement">Sponsors help make the workshop possible.</h2>
+            <p class="body">Sponsorship packages for {upcoming.year} are being prepared. Get in touch to hear when they are ready.</p>
+          </div>
+          <div class="block-side">
+            <span class="status">{upcoming.sponsorship.status}</span>
+            <a class="btn btn-outline" href={link('sponsorship/')} style="margin-top: 10px; align-self: flex-start;">Sponsorship <Icon name="arrow" class="arr" /></a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Key dates -->
+  <section class="section band-mist" aria-labelledby="dates-title">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <p class="label">Key Dates</p>
+        <h2 class="statement" id="dates-title">Dates at a glance.</h2>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="dates-title" tabindex="0">
+        <table class="table" style="--label-2: 'Date';">
+          <thead>
+            <tr><th scope="col">Milestone</th><th scope="col">Date</th></tr>
+          </thead>
+          <tbody>
+            {upcoming.keyDates.map((row) => <tr><th scope="row">{row.milestone}</th><td>{row.date}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</Page>

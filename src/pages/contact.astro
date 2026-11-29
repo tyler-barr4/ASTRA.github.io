@@ -1,0 +1,88 @@
+---
+/* =============================================================================
+   CONTACT
+   1. Page header
+   2. Organizer contacts (site.yaml: organizers with an email) + message form
+   ============================================================================= */
+import Page from '../layouts/Page.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import SiteForm from '../components/SiteForm.astro';
+import FieldError from '../components/FieldError.astro';
+import { site, contacts, hostNames } from '../lib/data.js';
+---
+<Page title="Contact" description="Contact the organizers of the ASTRA Workshop about the workshop, abstracts, registration or sponsorship." current="contact">
+  <!-- 1. Page header -->
+  <PageHead
+    label="Contact"
+    title="Contact the Organizers"
+    lede="Questions about the workshop, abstracts, registration or sponsorship? Write to us."
+    dots={[{ x: 320, y: 105, color: '#2B5FD9' }, { x: 545, y: 180, color: '#0AA5F5' }]}
+  />
+
+  <!-- 2. Contacts + form -->
+  <section class="section">
+    <div class="container split">
+      <div class="stack-lg">
+        <h2 class="h2">Write to Us Directly</h2>
+        <ul class="people" style="grid-template-columns: 1fr;">
+          {contacts.map((person) => (
+            <li class="person">
+              <span class="avatar" aria-hidden="true">{person.initials}</span>
+              <span class="person-text">
+                <strong translate="no">{person.name}</strong>
+                <span>Workshop {person.role}</span>
+                <a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div class="side-card">
+          <h3 class="h3">Find ASTRA</h3>
+          <p class="small muted">Hosted by {hostNames} at {site.university}, {site.city}.</p>
+          {site.linkedin && <a class="arrow-link" href={site.linkedin}>ASTRA on LinkedIn <Icon name="external" /></a>}
+          {site.youtube && <a class="arrow-link" href={site.youtube}>ASTRA on YouTube <Icon name="external" /></a>}
+        </div>
+      </div>
+
+      <div>
+        <SiteForm
+          name="Contact"
+          title="Send a Message"
+          submit="Send Message"
+          subject="Question for the ASTRA Workshop organizers"
+          sentTitle="Thank you. Your message was sent."
+          sentText="The organizers will reply to the email address you gave."
+        >
+          <div class="field-row">
+            <div class="field">
+              <label for="ct-name">Your name <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="ct-name" name="name" type="text" autocomplete="name" required aria-invalid="false" data-error="ct-name-error" />
+              <FieldError id="ct-name-error">Enter your name.</FieldError>
+            </div>
+            <div class="field">
+              <label for="ct-email">Email <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="ct-email" name="email" type="email" autocomplete="email" spellcheck="false" required aria-invalid="false" data-error="ct-email-error" />
+              <FieldError id="ct-email-error">Enter a valid email address, like name@university.edu.</FieldError>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ct-topic">Topic</label>
+            <select class="input" id="ct-topic" name="topic" autocomplete="off">
+              <option>General question</option>
+              <option>Call for abstracts</option>
+              <option>Registration</option>
+              <option>Sponsorship</option>
+              <option>Something else</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ct-note">Message <span class="req" aria-hidden="true">*</span></label>
+            <textarea class="input" id="ct-note" name="message" autocomplete="off" required aria-invalid="false" data-error="ct-note-error"></textarea>
+            <FieldError id="ct-note-error">Enter your message.</FieldError>
+          </div>
+        </SiteForm>
+      </div>
+    </div>
+  </section>
+</Page>

@@ -1,0 +1,13 @@
+---
+/* The message under a form field when it needs fixing. It stays hidden until the
+   visitor leaves the field empty or invalid, or presses the submit button.
+   Usage: <FieldError id="ct-name-error">Enter your name.</FieldError>
+   and on the field: data-error="ct-name-error" */
+import Icon from './Icon.astro';
+interface Props { id: string }
+const { id } = Astro.props;
+---
+<p class="error-msg" id={id}>
+  <Icon name="error" />
+  <slot />
+</p>

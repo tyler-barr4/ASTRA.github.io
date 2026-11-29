@@ -1,0 +1,119 @@
+---
+/* =============================================================================
+   NEXT WORKSHOP · REGISTRATION   (address: /2027/registration/)
+   1. Title + status notice      "registration" in the data file
+   2. Passes                     "passes" in the data file (an empty price shows "To be announced")
+   3. How registration works
+   4. Checkout                   "checkout_embed" in the data file, once registration opens
+   5. Questions
+   ============================================================================= */
+import Page from '../../layouts/Page.astro';
+import Icon from '../../components/Icon.astro';
+import { upcoming, contacts, link } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return [{ params: { year: String(upcoming.year) } }];
+}
+const reg = upcoming.registration;
+---
+<Page title={`Registration · ${upcoming.name}`} description={`Registration for ${upcoming.name}: passes, rates and how to register.`} current="register" edition="register">
+  <section class="section">
+    <div class="container stack-lg" style="gap: clamp(32px, 4vw, 52px);">
+      <!-- 1. Title + status -->
+      <div class="stack" style="gap: 14px;">
+        <p class="label">{upcoming.name}</p>
+        <h1 class="display display-sm">Registration</h1>
+      </div>
+      {(reg.notice || reg.noticeDetail) && (
+        <div class="notice">
+          <div class="notice-text">
+            {reg.notice && <strong>{reg.notice}</strong>}
+            {reg.noticeDetail && <span class="muted">{reg.noticeDetail}</span>}
+          </div>
+          <span class="status">{reg.status}</span>
+        </div>
+      )}
+
+      <!-- 2. Passes -->
+      <div class="stack" style="gap: 20px;">
+        <h2 class="h2" id="passes-title">Passes</h2>
+        <div class="table-wrap" role="region" aria-labelledby="passes-title" tabindex="0">
+          <table class="table" style="--label-2: 'Who It’s For'; --label-3: 'Rate';">
+            <thead>
+              <tr><th scope="col">Pass</th><th scope="col">Who It’s For</th><th scope="col">Rate</th></tr>
+            </thead>
+            <tbody>
+              {reg.passes.map((pass) => (
+                <tr><th scope="row">{pass.name}</th><td>{pass.who}</td><td class="num">{pass.price}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {reg.ratesNote && <p class="small muted">{reg.ratesNote}</p>}
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. How it works -->
+  <section class="section band-mist" aria-labelledby="how-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">How It Will Work</p>
+        <h2 class="statement" id="how-title">Register and pay on this page.</h2>
+      </div>
+      <ol class="steps">
+        <li><strong>Choose a Pass</strong><span>Pick the pass that fits you.</span></li>
+        <li><strong>Enter Your Details</strong><span>Tell us who is attending.</span></li>
+        <li><strong>Pay Securely</strong><span>Checkout happens here, without leaving the site.</span></li>
+        <li><strong>Get Your Confirmation</strong><span>A confirmation is sent to your email.</span></li>
+      </ol>
+
+      <!-- 4. Checkout -->
+      {reg.checkoutEmbed ? (
+        <div class="checkout" style="margin-top: clamp(32px, 4vw, 52px);" set:html={reg.checkoutEmbed} />
+      ) : (
+        <div class="slot" style="margin-top: clamp(32px, 4vw, 52px); min-height: 220px;">
+          <Icon name="lock" />
+          <span>Secure checkout appears here when registration opens</span>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <!-- 5. Questions -->
+  <section class="section" aria-labelledby="faq-title">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <p class="label">Questions</p>
+        <h2 class="statement" id="faq-title">Before you register.</h2>
+      </div>
+      <div class="faq">
+        {reg.checkoutEmbed ? (
+          <details>
+            <summary>How do I register?</summary>
+            <div class="answer"><p>Choose your pass in the checkout above and pay there. A confirmation is sent to your email.</p></div>
+          </details>
+        ) : (
+          <details>
+            <summary>When will registration open?</summary>
+            <div class="answer"><p>The opening date has not been set. It will be announced on this page and on the home page.</p></div>
+          </details>
+        )}
+        <details>
+          <summary>Which pass should I choose?</summary>
+          <div class="answer"><p>Student passes are for currently enrolled students. Academic and Government passes are for faculty, researchers and government staff. Industry passes are for industry professionals. If you are not sure, ask the organizers.</p></div>
+        </details>
+        <details>
+          <summary>Who can I ask about registration?</summary>
+          <div class="answer">
+            <p>
+              Write to {contacts.map((person, index) => (
+                <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.name}</a></>
+              ))}, or use the <a class="text-link" href={link('contact/')}>contact page</a>.
+            </p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</Page>

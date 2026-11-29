@@ -1,0 +1,42 @@
+---
+/* EDITION BANNER (shared by the pages of the next workshop)
+   Shows which workshop these pages belong to, its status and its own menu.
+   The year, status, dates and venue come from that year's data file. */
+import Plate from './Plate.astro';
+import { upcoming } from '../lib/data.js';
+
+interface Props {
+  current: 'overview' | 'abstracts' | 'register';
+}
+const { current } = Astro.props;
+const here = (id: string) => (current === id ? 'page' : undefined);
+---
+<section class="edition-banner on-dark" aria-label={`ASTRA Workshop ${upcoming.year}`}>
+  <svg class="edition-art" viewBox="0 0 720 300" width="720" height="300" fill="none" aria-hidden="true">
+    <g stroke="#FFFFFF" stroke-width="1.2">
+      <ellipse cx="420" cy="150" rx="330" ry="120" transform="rotate(-14 420 150)" stroke-opacity=".16"></ellipse>
+      <ellipse cx="420" cy="150" rx="250" ry="90" transform="rotate(-14 420 150)" stroke-opacity=".24"></ellipse>
+      <ellipse cx="420" cy="150" rx="170" ry="60" transform="rotate(-14 420 150)" stroke-opacity=".34"></ellipse>
+    </g>
+    <circle cx="284" cy="215" r="5" fill="#0AA5F5"></circle>
+    <circle cx="185" cy="131" r="6" fill="#F7A823"></circle>
+  </svg>
+  <div class="container">
+    <Plate year={upcoming.year} outline href={upcoming.urls.home} size="lg" ink="#FFFFFF" mark="white" eager />
+    <dl class="edition-meta">
+      <dt>Status</dt><dd>{upcoming.stage}</dd>
+      <dt>Dates</dt><dd>{upcoming.dates}</dd>
+      <dt>Venue</dt><dd>{upcoming.venue}</dd>
+    </dl>
+  </div>
+</section>
+
+<nav class="edition-nav" aria-label={upcoming.name}>
+  <div class="container">
+    <ul>
+      <li><a href={upcoming.urls.home} aria-current={here('overview')}>Overview</a></li>
+      <li><a href={upcoming.urls.abstracts} aria-current={here('abstracts')}><span class="wide-only">Call for&nbsp;</span>Abstracts</a></li>
+      <li><a href={upcoming.urls.registration} aria-current={here('register')}>Registration</a></li>
+    </ul>
+  </div>
+</nav>

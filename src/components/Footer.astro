@@ -1,0 +1,57 @@
+---
+/* SITE FOOTER (shared by every page): logo, link columns, contacts, back to top.
+   Names, emails and the year links come from the data files. */
+import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
+import logoFullWhite from '../assets/logo-full-white.png';
+import { site, upcoming, contacts, hostNames, link } from '../lib/data.js';
+
+const year = new Date().getFullYear();
+---
+<footer class="site-footer on-dark">
+  <div class="container footer-main">
+    <div class="footer-brand">
+      <Image src={logoFullWhite} alt={site.name} width={270} />
+      <p>{site.themes.slice(0, -1).join(', ')} &amp; {site.themes.at(-1)}. Hosted by {hostNames} at {site.university}.</p>
+    </div>
+
+    <div class="footer-col">
+      <h2>The Workshop</h2>
+      <ul>
+        <li><a href={link('about/')}>About</a></li>
+        <li><a href={link('sponsorship/')}>Sponsorship</a></li>
+        <li><a href={link('past-workshops/')}>Past Workshops</a></li>
+        <li><a href={link('contact/')}>Contact</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h2>{upcoming.name}</h2>
+      <ul>
+        <li><a href={upcoming.urls.home}>Workshop Overview</a></li>
+        <li><a href={upcoming.urls.abstracts}>Call for Abstracts</a></li>
+        <li><a href={upcoming.urls.registration}>Registration</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-col">
+      <h2>Contact</h2>
+      <ul>
+        {contacts.map((person, index) => (
+          <>
+            <li style={index > 0 ? 'margin-top: 8px;' : undefined}><span class="who">{person.name}</span></li>
+            <li><a href={`mailto:${person.email}`} translate="no">{person.email}</a></li>
+          </>
+        ))}
+      </ul>
+    </div>
+  </div>
+
+  <div class="container footer-base">
+    <span>© {year} {site.name} · {site.university}, {site.city}</span>
+    <a class="to-top" href="#top">
+      <Icon name="to-top" />
+      <span>Back to Top</span>
+    </a>
+  </div>
+</footer>

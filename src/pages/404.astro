@@ -1,0 +1,22 @@
+---
+/* PAGE NOT FOUND: shown by GitHub Pages for any address that does not exist */
+import Page from '../layouts/Page.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import { upcoming, link } from '../lib/data.js';
+---
+<Page title="Page Not Found" description="This page does not exist on the ASTRA Workshop website.">
+  <PageHead
+    label="Page Not Found"
+    title="This page is not here."
+    lede="The address may have changed, or the page may have moved to the archive of a past workshop."
+    dots={[{ x: 170, y: 180, color: '#0AA5F5' }, { x: 532, y: 74, color: '#F7A823' }]}
+  />
+  <section class="section">
+    <div class="container cluster" style="gap: 14px 28px;">
+      <a class="btn btn-navy" href={link('')}>Go to the Home Page <Icon name="arrow" class="arr" /></a>
+      <a class="arrow-link" href={upcoming.urls.home}>{upcoming.name} <Icon name="arrow" /></a>
+      <a class="arrow-link" href={link('past-workshops/')}>Past Workshops <Icon name="arrow" /></a>
+    </div>
+  </section>
+</Page>

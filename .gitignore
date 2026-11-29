@@ -1,0 +1,11 @@
+# Built site and caches (GitHub builds these itself)
+dist/
+.astro/
+node_modules/
+
+# Local settings
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,95 @@
+# =============================================================================
+#  ASTRA 2027 · the next workshop
+#
+#  This file fills the three ASTRA 2027 pages (/2027/, /2027/call-for-abstracts/
+#  and /2027/registration/), the "Next Workshop" panel on the Home page and the
+#  ASTRA 2027 menu.
+#
+#  Only confirmed details go here. Anything not decided yet stays
+#  "To be announced". HOW-TO-UPDATE.md explains how to open the call for
+#  abstracts or registration, and how to start the next year.
+# =============================================================================
+
+year: 2027
+# upcoming = the next workshop (only one file at a time); past = archived
+status: upcoming
+
+# Shown in the ASTRA 2027 banner and the Home page panel
+stage: In planning
+dates: To be announced
+venue: To be announced
+
+# One line for the ASTRA 2027 menu and the timeline on the About page
+summary: Dates and venue to be announced.
+
+# Short forms, used in menus once the details are known: "Oct 7–8", "Daytona Beach, FL"
+short_dates: ""
+short_location: ""
+
+# "Dates at a glance" table on the ASTRA 2027 Overview page
+key_dates:
+  - milestone: Call for abstracts opens
+    date: To be announced
+  - milestone: Abstract deadline
+    date: To be announced
+  - milestone: Registration opens
+    date: To be announced
+  - milestone: Workshop
+    date: To be announced
+
+# -----------------------------------------------------------------------------
+#  Call for abstracts
+# -----------------------------------------------------------------------------
+abstracts:
+  # false: the submission form on the page is a preview and sends nothing.
+  # true:  the form sends abstracts to the organizers.
+  open: false
+  status: Not yet open
+  notice: The call for abstracts is not open yet.
+  notice_detail: The opening date and the deadline will be posted on this page.
+  # Word limit for the abstract, like 300. Leave empty ("") to leave it off the form.
+  word_limit: ""
+  dates:
+    - label: Call opens
+      date: To be announced
+    - label: Deadline
+      date: To be announced
+    - label: Decisions
+      date: To be announced
+  # Topic areas for this year. Leave the list empty ([]) to use the ones in site.yaml.
+  topics: []
+
+# -----------------------------------------------------------------------------
+#  Registration
+# -----------------------------------------------------------------------------
+registration:
+  status: Not yet open
+  notice: Registration is not open yet.
+  notice_detail: The opening date and rates will be posted on this page.
+  passes:
+    - name: Student
+      who: Currently enrolled students
+      price: ""        # like "$25". Leave empty to show "To be announced".
+    - name: Academic and Government
+      who: Faculty, researchers and government staff
+      price: ""
+    - name: Industry
+      who: Industry professionals
+      price: ""
+  rates_note: Rates and what each pass includes will be posted when registration opens.
+  # When registration opens, paste the checkout code from the payment provider
+  # between the two lines below (keep the "|" on the first line). While it is
+  # empty, the page shows "Secure checkout appears here when registration opens".
+  checkout_embed: |
+
+# -----------------------------------------------------------------------------
+#  Program and sponsorship (ASTRA 2027 Overview page)
+# -----------------------------------------------------------------------------
+program:
+  status: To be announced
+
+sponsorship:
+  status: Packages in preparation
+  headline: Sponsorship packages for 2027 are being prepared.
+  # Web address of a sponsorship packet (a PDF in public/files/ or a link), once there is one
+  packet: ""

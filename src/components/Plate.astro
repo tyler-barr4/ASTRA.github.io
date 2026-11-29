@@ -1,0 +1,36 @@
+---
+/* The "plate": the ASTRA star mark beside ASTRA WORKSHOP and a big year.
+   Used for the next workshop (year drawn as an outline) and for past ones.
+   Props
+     year      the year to show
+     outline   true draws the year as an outline (upcoming workshops)
+     href      makes the plate a link
+     tag       'h1' when the plate is the page title
+     size      'lg' or 'sm' (default is in between)
+     ink       text color, e.g. '#FFFFFF' on dark backgrounds
+     mark      'white' or 'color' version of the star mark
+     eager     true when the plate is near the top of the page */
+import { Image } from 'astro:assets';
+import markColor from '../assets/logo-mark.png';
+import markWhite from '../assets/logo-mark-white.png';
+
+interface Props {
+  year: number | string;
+  outline?: boolean;
+  href?: string;
+  tag?: 'h1' | 'span' | 'a';
+  size?: 'lg' | 'sm';
+  ink?: string;
+  mark?: 'white' | 'color';
+  eager?: boolean;
+}
+const { year, outline = false, href, tag, size, ink, mark = 'color', eager = false } = Astro.props;
+const Tag = tag ?? (href ? 'a' : 'span');
+---
+<Tag class:list={['plate', size && `plate-${size}`]} href={href} style={ink ? `--plate-ink: ${ink};` : undefined}>
+  <Image src={mark === 'white' ? markWhite : markColor} alt="" width={180} loading={eager ? 'eager' : 'lazy'} />
+  <span class="plate-words">
+    <span class="plate-name">ASTRA Workshop</span>
+    <span class:list={['plate-year', { 'is-outline': outline }]}>{year}</span>
+  </span>
+</Tag>

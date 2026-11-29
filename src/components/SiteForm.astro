@@ -1,0 +1,108 @@
+---
+/* =============================================================================
+   FORM WRAPPER (contact, sponsorship inquiry, abstract submission)
+   Draws the white form box, the submit button and the messages shown after
+   submitting. The fields themselves go inside <SiteForm> … </SiteForm>.
+   src/scripts/forms.js does the checking and the sending:
+     · If src/data/site.yaml has a forms endpoint, entries go to the Google Sheet.
+     · Otherwise the visitor's email app opens with the message filled in.
+     · preview={true} checks the fields but sends nothing (a call that is not open yet).
+   Props
+     name        which form this is, e.g. "Contact" (also the Google Sheet tab name)
+     title       heading inside the box (optional)
+     submit      text on the submit button
+     subject     subject line of the email
+     preview     true: the form only shows what it will ask for
+     chip        small label beside the submit button, e.g. "Preview only"
+     sentTitle   heading after a successful send
+     sentText    sentence after a successful send
+     previewText sentence after submitting a preview
+   ============================================================================= */
+import Icon from './Icon.astro';
+import { site, contacts, contactEmails } from '../lib/data.js';
+
+interface Props {
+  name: string;
+  title?: string;
+  submit: string;
+  subject: string;
+  preview?: boolean;
+  chip?: string;
+  sentTitle: string;
+  sentText: string;
+  previewText?: string;
+}
+const { name, title, submit, subject, preview = false, chip, sentTitle, sentText, previewText } = Astro.props;
+const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+---
+<div class="form-block" data-form-block>
+  <div class="form-shell" data-form-shell>
+    {title && <h2 class="h2">{title}</h2>}
+    <form
+      class="form"
+      novalidate
+      data-form={name}
+      data-mode={preview ? 'preview' : 'send'}
+      data-endpoint={site.formsEndpoint}
+      data-mailto={contactEmails.join(',')}
+      data-subject={subject}
+    >
+      <p class="small muted">Fields marked <span class="req">*</span> are required.</p>
+      <slot />
+      <!-- Left empty by people; automated spam fills it in, and then nothing is sent -->
+      <div class="hp" aria-hidden="true">
+        <label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+      </div>
+      <div class="form-foot">
+        <button class="btn btn-primary" type="submit">{submit}</button>
+        {chip && <span class="status">{chip}</span>}
+      </div>
+      <p class="form-problem" data-problem></p>
+      <!-- Screen readers hear this when an error appears after leaving a field -->
+      <p class="visually-hidden" aria-live="polite" data-said></p>
+    </form>
+  </div>
+
+  <!-- Shown after submitting. Only one of these appears, depending on what happened. -->
+  {preview ? (
+    <div class="success" role="status" data-result="preview" hidden>
+      <span class="check"><Icon name="check" /></span>
+      <h3 class="h2" id={`${slug}-done-preview`} tabindex="-1">Nothing was sent.</h3>
+      <p class="body">{previewText}</p>
+      <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
+    </div>
+  ) : (
+    <>
+      <div class="success" role="status" data-result="sent" hidden>
+        <span class="check"><Icon name="check" /></span>
+        <h3 class="h2" tabindex="-1">{sentTitle}</h3>
+        <p class="body">{sentText}</p>
+        <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
+      </div>
+      <div class="success" role="status" data-result="email" hidden>
+        <span class="check"><Icon name="check" /></span>
+        <h3 class="h2" tabindex="-1">Your email app should now open.</h3>
+        <p class="body">
+          Your message is filled in and addressed to the organizers. Check it and press send.
+          If no email app opened, write to {contacts.map((person, index) => (
+            <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></>
+          ))}.
+        </p>
+        <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
+      </div>
+      <div class="success" role="alert" data-result="error" hidden style="background: #FDF2F1; border-color: #E8B4AF; border-top-color: var(--error);">
+        <h3 class="h2" tabindex="-1">Your message could not be sent.</h3>
+        <p class="body">
+          Please try again in a moment, or write to {contacts.map((person, index) => (
+            <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></>
+          ))}.
+        </p>
+        <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
+      </div>
+    </>
+  )}
+</div>
+
+<script>
+  import '../scripts/forms.js';
+</script>

@@ -1,0 +1,73 @@
+# ASTRA Workshop Website
+
+Website for the ASTRA Workshop series (AI, Space Technology, Robotics and
+Sustainability), hosted by XDLab and SRGE Lab at Embry-Riddle Aeronautical
+University in Daytona Beach, Florida.
+
+Live site: https://tyler-barr4.github.io/ASTRA.github.io/
+
+**Updating the content?** Start with [HOW-TO-UPDATE.md](HOW-TO-UPDATE.md).
+Most changes are a few lines in one text file and can be made right on GitHub.
+
+## Pages
+
+| Page | Address | Filled from |
+| --- | --- | --- |
+| Home | `/` | `site.yaml`, the upcoming year and the latest past year |
+| About | `/about/` | `site.yaml` |
+| ASTRA 2027 Overview | `/2027/` | `editions/2027.yaml` |
+| Call for Abstracts | `/2027/call-for-abstracts/` | `editions/2027.yaml` |
+| Registration | `/2027/registration/` | `editions/2027.yaml` |
+| Sponsorship | `/sponsorship/` | `editions/2027.yaml` and past years' sponsors |
+| Past Workshops | `/past-workshops/` | every file with `status: past` |
+| ASTRA 2026 Archive | `/past-workshops/2026/` | `editions/2026.yaml` |
+| Contact | `/contact/` | `site.yaml` |
+
+The year pages are made from the data files, so adding `2028.yaml` adds the
+2028 pages and menus without touching any page code.
+
+## Where things are
+
+```
+src/data/site.yaml          names, contacts, hosts, topics, announcement bar, forms
+src/data/editions/*.yaml    one file per workshop year
+public/                     images and files served as they are (photos, logos, PDFs)
+src/assets/                 ASTRA logos
+src/pages/                  one file per page
+src/components/             header, footer, forms and other shared pieces
+src/styles/astra.css        all of the styling
+src/scripts/                menus, tabs, form checks, orbit animation
+google-apps-script/         optional script that saves form entries to a Google Sheet
+.github/workflows/          builds and publishes the site on every push to main
+```
+
+## Publishing
+
+Every push to `main` builds the site and publishes it with GitHub Pages
+(the "Deploy website" workflow in the Actions tab). A change is usually live
+one to two minutes after it is committed.
+
+One-time setup: in the repository's **Settings > Pages**, set
+**Build and deployment > Source** to **GitHub Actions**.
+
+## Working on it locally
+
+Needs [Node.js](https://nodejs.org/) 22.12 or newer.
+
+```sh
+npm install        # once
+npm run dev        # live preview at http://localhost:4321/ASTRA.github.io/
+npm run build      # builds the site into dist/
+npm run preview    # serves the built site
+```
+
+The site is built with [Astro](https://astro.build/). There is no database or
+server: the build turns the data files into plain HTML pages.
+
+## Forms
+
+The Contact, Sponsorship and Abstracts forms check their fields on the page.
+Until a Google Sheet is connected, a completed form opens the visitor's email
+app with the message filled in and addressed to the organizers. To save
+entries to a Google Sheet instead, follow
+[google-apps-script/README.md](google-apps-script/README.md).

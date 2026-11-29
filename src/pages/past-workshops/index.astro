@@ -1,0 +1,86 @@
+---
+/* =============================================================================
+   PAST WORKSHOPS (the archive index)
+   1. Page header
+   2. One card per past workshop (newest first), then a card for the next one.
+      Cards are made from the files in src/data/editions/, so a new year
+      appears here by itself.
+   3. What each archive holds
+   ============================================================================= */
+import Page from '../../layouts/Page.astro';
+import PageHead from '../../components/PageHead.astro';
+import Plate from '../../components/Plate.astro';
+import Icon from '../../components/Icon.astro';
+import { upcoming, pastEditions, shortWhenWhere } from '../../lib/data.js';
+---
+<Page title="Past Workshops" description="Programs, speakers, recordings and sponsors from every ASTRA Workshop." current="past" mainClass="theme-archive">
+  <!-- 1. Page header -->
+  <PageHead
+    label="Archive"
+    title="Past Workshops"
+    lede="Programs, speakers, recordings and sponsors from every ASTRA Workshop."
+    dots={[{ x: 170, y: 180, color: '#6A4D14' }]}
+    archive
+  />
+
+  <!-- 2. Workshops -->
+  <section class="section" aria-label="Workshops by year">
+    <div class="container">
+      <div class="edition-cards">
+        {pastEditions.map((edition) => (
+          <a class="edition-card" href={edition.urls.home}>
+            <span class="edition-card-top">
+              <svg class="edition-card-art" viewBox="0 0 420 180" width="420" height="180" fill="none" aria-hidden="true">
+                <g stroke="#FFFFFF" stroke-width="1.1" transform="rotate(-14 300 90)">
+                  <ellipse cx="300" cy="90" rx="190" ry="80" stroke-opacity=".2"></ellipse>
+                  <ellipse cx="300" cy="90" rx="120" ry="50" stroke-opacity=".3"></ellipse>
+                </g>
+              </svg>
+              <Plate year={edition.year} size="sm" mark="white" />
+            </span>
+            <span class="edition-card-body">
+              {shortWhenWhere(edition, true) && <span class="mono muted">{shortWhenWhere(edition, true)}</span>}
+              <span class="h3">{edition.cardTitle || edition.name}</span>
+              {edition.cardText && <span class="muted">{edition.cardText}</span>}
+              <span class="arrow-link" style="margin-top: 6px;">Open the {edition.year} Archive <Icon name="arrow" /></span>
+            </span>
+          </a>
+        ))}
+
+        <a class="edition-card is-upcoming theme-current" href={upcoming.urls.home}>
+          <span class="edition-card-top">
+            <svg class="edition-card-art" viewBox="0 0 420 180" width="420" height="180" fill="none" aria-hidden="true">
+              <g stroke="#FFFFFF" stroke-width="1.1" transform="rotate(-14 300 90)">
+                <ellipse cx="300" cy="90" rx="190" ry="80" stroke-opacity=".2"></ellipse>
+                <ellipse cx="300" cy="90" rx="120" ry="50" stroke-opacity=".3"></ellipse>
+              </g>
+            </svg>
+            <Plate year={upcoming.year} outline size="sm" mark="white" />
+          </span>
+          <span class="edition-card-body">
+            <span class="status">Upcoming</span>
+            <span class="h3">{upcoming.name}</span>
+            <span class="muted">{upcoming.stage}. Its archive will be added here after the workshop.</span>
+            <span class="arrow-link" style="margin-top: 6px;">{upcoming.name} Overview <Icon name="arrow" /></span>
+          </span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. What each archive holds -->
+  <section class="section" style="padding-top: 0;" aria-labelledby="holds-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">Inside Each Archive</p>
+        <h2 class="statement" id="holds-title">What you’ll find for each year.</h2>
+      </div>
+      <div class="cols-3" style="grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));">
+        <div class="card"><h3 class="h3">Program</h3><p>The full schedule, day by day.</p></div>
+        <div class="card"><h3 class="h3">Speakers and Panels</h3><p>Who spoke, and on what.</p></div>
+        <div class="card"><h3 class="h3">Recordings</h3><p>Session videos, as they are published.</p></div>
+        <div class="card"><h3 class="h3">Sponsors</h3><p>The organizations that supported the workshop.</p></div>
+      </div>
+    </div>
+  </section>
+</Page>

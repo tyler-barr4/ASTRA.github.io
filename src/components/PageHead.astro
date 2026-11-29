@@ -1,0 +1,36 @@
+---
+/* Page header for the inner pages: a small label, the page title, an intro line
+   and a faint orbit drawing on the right.
+   Props
+     label   small text above the title
+     title   the page title (the page's only h1)
+     lede    one or two sentences under the title
+     dots    where the dots sit on the orbits: [{ x, y, color }]
+     archive true on pages about past workshops (sand and bronze colors) */
+interface Props {
+  label: string;
+  title: string;
+  lede?: string;
+  dots?: { x: number; y: number; color: string }[];
+  archive?: boolean;
+}
+const { label, title, lede, dots = [], archive = false } = Astro.props;
+const line = archive ? '#33260A' : '#0A1B45';
+const ring = archive ? '#F7F2E7' : '#FFFFFF';
+const opacity = archive ? ['.16', '.22', '.28'] : ['.14', '.2', '.26'];
+---
+<header class="page-head" style={archive ? '--bg-head: #F7F2E7;' : undefined}>
+  <svg class="page-head-art" viewBox="0 0 640 360" width="640" height="360" fill="none" aria-hidden="true">
+    <g stroke={line} stroke-width="1.2" transform="rotate(-16 320 180)">
+      <ellipse cx="320" cy="180" rx="300" ry="150" stroke-opacity={opacity[0]}></ellipse>
+      <ellipse cx="320" cy="180" rx="225" ry="112" stroke-opacity={opacity[1]} stroke-dasharray="2 7"></ellipse>
+      <ellipse cx="320" cy="180" rx="150" ry="75" stroke-opacity={opacity[2]}></ellipse>
+      {dots.map((dot) => <circle cx={dot.x} cy={dot.y} r="7" fill={dot.color} stroke={ring} stroke-width="3"></circle>)}
+    </g>
+  </svg>
+  <div class="container">
+    <p class="label rise">{label}</p>
+    <h1 class="display rise rise-2">{title}</h1>
+    {lede && <p class="lede rise rise-3">{lede}</p>}
+  </div>
+</header>

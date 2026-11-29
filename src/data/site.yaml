@@ -1,0 +1,113 @@
+# =============================================================================
+#  ASTRA Workshop · information shared by the whole site
+#
+#  Everything here stays the same from one workshop year to the next: names,
+#  contacts, hosts, topic areas and the announcement bar. Each workshop year
+#  has its own file in src/data/editions/ (for example 2027.yaml).
+#
+#  Edit text between the quotes or after the colon. Keep the indentation (the
+#  spaces at the start of each line) exactly as it is. HOW-TO-UPDATE.md walks
+#  through the common changes step by step.
+# =============================================================================
+
+name: ASTRA Workshop
+
+# The four themes in the ASTRA name. Shown under the logo and in the footer.
+themes:
+  - AI
+  - Space Technology
+  - Robotics
+  - Sustainability
+
+# Used by search engines and link previews.
+description: >-
+  ASTRA is a workshop series on AI, space technology, robotics and
+  sustainability, hosted by XDLab and SRGE Lab at Embry-Riddle Aeronautical
+  University in Daytona Beach, Florida.
+
+university: Embry-Riddle Aeronautical University
+city: Daytona Beach, Florida
+
+# -----------------------------------------------------------------------------
+#  Announcement bar: the one-line message in the dark strip at the very top of
+#  every page. "bold" is shown first in bold, then "text".
+#  "link" is where it goes when clicked: a page of this site (like /2027/ or
+#  /2027/registration/) or a full https:// address. Leave it empty for no link.
+# -----------------------------------------------------------------------------
+announcement:
+  bold: ASTRA 2027
+  text: is in planning. Dates and venue to be announced.
+  link: /2027/
+
+# Social pages. Leave an address empty ("") to hide that link everywhere.
+linkedin: https://www.linkedin.com/showcase/astra-workshop-2026/
+youtube: ""
+
+# -----------------------------------------------------------------------------
+#  About the workshop series (Home and About pages)
+# -----------------------------------------------------------------------------
+mission: >-
+  ASTRA brings students, researchers, industry, government and policy leaders
+  together to explore intelligent and sustainable space operations.
+mission_more: >-
+  The workshop connects technical research with commercial innovation,
+  responsible governance, and opportunities for the next generation of
+  aerospace professionals.
+
+# "Who Attends" on the About page
+audience:
+  - Students
+  - Researchers and faculty
+  - Industry
+  - Government
+  - Policy leaders
+
+# Topic areas. Shown on the About page, and on the Call for Abstracts page
+# unless that year's file lists its own topics.
+topics:
+  - AI for space operations
+  - Orbital traffic and sustainability
+  - Commercial space and innovation
+  - Policy, governance and regulation
+  - Space robotics and autonomy
+  - Resilient space operations
+  - Space biology
+
+# -----------------------------------------------------------------------------
+#  Hosting labs (About page). "description" is one sentence about the lab and
+#  "website" is its address. Leave either empty ("") to leave it off the page.
+# -----------------------------------------------------------------------------
+hosts:
+  - name: XDLab
+    description: ""
+    website: https://xdlab.space/
+  - name: SRGE Lab
+    description: ""
+    website: ""
+
+# -----------------------------------------------------------------------------
+#  Organizing team (About page). People with an email address are also listed
+#  as contacts on the Contact and Sponsorship pages and in the footer, and the
+#  website's forms are addressed to them.
+# -----------------------------------------------------------------------------
+organizers:
+  - name: Kyah Adams
+    role: Co-Chair
+    email: adamsk31@my.erau.edu
+  - name: Tyler Barr
+    role: Co-Chair
+    email: barrt@my.erau.edu
+  - name: Dr. Cagri Kilic
+    role: Co-Chair
+  - name: Dr. Di Wu
+    role: Co-Chair
+
+# -----------------------------------------------------------------------------
+#  Forms (contact, sponsorship inquiry, abstract submission)
+#  "endpoint" is the web address of the Google Apps Script that saves each
+#  form entry to a Google Sheet (setup steps: google-apps-script/README.md).
+#  While it is empty, a completed form opens the visitor's email app with the
+#  message filled in and addressed to the contacts above.
+# -----------------------------------------------------------------------------
+forms:
+  endpoint: ""

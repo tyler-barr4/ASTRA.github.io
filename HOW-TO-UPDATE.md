@@ -1,0 +1,310 @@
+# How to Update the ASTRA Website
+
+Almost everything on the site comes from a few text files. You don't need to
+touch any page code to change dates, open registration, add photos or start a
+new year.
+
+| File | What it holds |
+| --- | --- |
+| `src/data/site.yaml` | Things that stay the same every year: announcement bar, organizers and emails, hosting labs, topic areas, LinkedIn and YouTube links, forms |
+| `src/data/editions/2027.yaml` | The next workshop: dates, venue, call for abstracts, registration, sponsorship status |
+| `src/data/editions/2026.yaml` | The 2026 archive: program, speakers, panels, recordings, sponsors, photos |
+| `public/` | Images and files (photos, headshots, sponsor logos, PDFs) |
+
+## Contents
+
+1. [Making a change on GitHub](#1-making-a-change-on-github)
+2. [Rules for the .yaml files](#2-rules-for-the-yaml-files)
+3. [Change the announcement bar](#3-change-the-announcement-bar)
+4. [Add ASTRA 2027 dates and venue](#4-add-astra-2027-dates-and-venue)
+5. [Open the call for abstracts](#5-open-the-call-for-abstracts)
+6. [Open registration](#6-open-registration)
+7. [Sponsorship packet](#7-sponsorship-packet)
+8. [Organizers, hosts and topics](#8-organizers-hosts-and-topics)
+9. [Photos, headshots, recordings and sponsor logos](#9-photos-headshots-recordings-and-sponsor-logos)
+10. [Start a new workshop year](#10-start-a-new-workshop-year)
+11. [Connect the forms to a Google Sheet](#11-connect-the-forms-to-a-google-sheet)
+12. [Use a custom domain](#12-use-a-custom-domain)
+13. [If something goes wrong](#13-if-something-goes-wrong)
+
+---
+
+## 1. Making a change on GitHub
+
+1. Open the file on GitHub (for example `src/data/editions/2027.yaml`).
+2. Click the pencil icon (**Edit this file**) at the top right of the file.
+3. Make the change.
+4. Click **Commit changes...**, write a short note about what you changed
+   (like "Add 2027 dates"), keep **Commit directly to the main branch**
+   selected, and click **Commit changes**.
+5. The site rebuilds by itself. After one or two minutes the change is live.
+   You can watch it in the **Actions** tab: a green check means it worked.
+
+To add an image or a PDF, open the folder it belongs in (like `public/images/`),
+click **Add file > Upload files**, drop the file in and commit.
+
+## 2. Rules for the .yaml files
+
+- **Keep the spaces at the start of each line exactly as they are.** The
+  indentation is what groups things together. Use spaces, never tabs.
+- Text goes after the colon: `venue: Henderson Welcome Center Ballroom`
+- Put text in quotes if it contains a colon followed by a space, or starts
+  with a special character like `[`, `{`, `#`, `&`, `*` or `@`:
+  `title: "Keynote: Developing the future of space"`
+- `""` means empty. Many fields hide themselves when they are empty.
+- Lines starting with `#` are notes and are not shown on the site.
+- A list item starts with `- ` (dash and space).
+- Times like `9:30 AM` must be in quotes: `time: "9:30 AM"`
+
+## 3. Change the announcement bar
+
+The dark strip at the very top of every page. In `src/data/site.yaml`:
+
+```yaml
+announcement:
+  bold: ASTRA 2027
+  text: is in planning. Dates and venue to be announced.
+  link: /2027/
+```
+
+`link` can be a page of the site (`/2027/registration/`, `/2027/call-for-abstracts/`)
+or a full `https://` address. Leave it as `""` for no link.
+
+Examples:
+
+```yaml
+  bold: ASTRA 2027
+  text: registration is open. Register by September 15.
+  link: /2027/registration/
+```
+
+## 4. Add ASTRA 2027 dates and venue
+
+In `src/data/editions/2027.yaml`, replace "To be announced" as details are
+confirmed:
+
+```yaml
+stage: Confirmed
+dates: October 7–8, 2027
+venue: Henderson Welcome Center Ballroom, Embry-Riddle Aeronautical University
+summary: October 7–8 at Embry-Riddle Aeronautical University in Daytona Beach, Florida.
+short_dates: Oct 7–8
+short_location: Daytona Beach, FL
+```
+
+`stage` is the status shown in the ASTRA 2027 banner, on the Past Workshops
+page and in the About page timeline (for example "In planning", "Confirmed",
+"Registration open").
+
+Fill in the dates in `key_dates` the same way. You can add or remove rows,
+as long as each has a `milestone` and a `date`.
+
+## 5. Open the call for abstracts
+
+Connect the forms to a Google Sheet first (section 11), so submissions are
+saved in one place. Without it, each submission opens the author's email app
+and is sent to the organizers by email.
+
+Then in `src/data/editions/2027.yaml`:
+
+```yaml
+abstracts:
+  open: true
+  status: Open
+  notice: The call for abstracts is open.
+  notice_detail: Submit by June 1, 2027. Decisions will be sent by July 1.
+  word_limit: 300
+  dates:
+    - label: Call opens
+      date: March 1, 2027
+    - label: Deadline
+      date: June 1, 2027
+    - label: Decisions
+      date: July 1, 2027
+  topics: []
+```
+
+- `open: true` turns the form on. With `open: false` it is a preview that sends nothing.
+- `word_limit` is shown as a hint above the abstract box. Use `""` to hide it.
+- `topics: []` uses the topic areas from `site.yaml`. To use different
+  topics for one year, list them:
+  ```yaml
+  topics:
+    - AI for space operations
+    - Space biology
+  ```
+
+To close the call, set `open: false` again and change `status` and `notice`
+(for example "Closed" and "The call for abstracts is closed.").
+
+Also consider pointing the announcement bar to `/2027/call-for-abstracts/`.
+
+## 6. Open registration
+
+In `src/data/editions/2027.yaml`:
+
+1. Add the prices:
+   ```yaml
+       - name: Student
+         who: Currently enrolled students
+         price: "$25"
+   ```
+   Put prices in quotes. An empty price shows "To be announced".
+2. Update `status`, `notice`, `notice_detail` and `rates_note`.
+3. Create the checkout with the payment provider and copy its **embed code**
+   (the HTML snippet the provider gives you to put a checkout or "buy" button
+   on your own website). Paste it under `checkout_embed: |`, indented by four
+   spaces:
+   ```yaml
+     checkout_embed: |
+       <script async src="https://provider.example/checkout.js"></script>
+       <div class="provider-checkout" data-id="abc123"></div>
+   ```
+   Keep the `|` after `checkout_embed:`. While it is empty, the page shows
+   "Secure checkout appears here when registration opens".
+4. Point the announcement bar to `/2027/registration/` (section 3).
+
+Once the checkout is in, the first question at the bottom of the page changes
+from "When will registration open?" to "How do I register?" by itself. The
+questions are in `src/pages/[year]/registration.astro` if they need new wording.
+
+## 7. Sponsorship packet
+
+1. Upload the PDF to `public/files/` (create the folder by typing
+   `public/files/` before the file name when you upload).
+2. In `src/data/editions/2027.yaml`:
+   ```yaml
+   sponsorship:
+     status: Packages available
+     headline: Sponsorship packages for 2027 are available.
+     packet: /files/astra-2027-sponsorship.pdf
+   ```
+   A "Sponsorship Packet" button then appears on the Sponsorship page.
+
+## 8. Organizers, hosts and topics
+
+All in `src/data/site.yaml`.
+
+- **Organizers:** each has a `name` and `role`, and optionally an `email`.
+  Everyone with an email is listed as a contact (Contact page, Sponsorship
+  page, footer), and the forms are addressed to them.
+- **Hosting labs:** `description` is one sentence about the lab and `website`
+  its address. Empty ones are left off the page.
+- **Topic areas:** one per line. Used on the About page and the Call for
+  Abstracts page.
+- **YouTube:** once the ASTRA channel exists, add its address to `youtube:`
+  and a YouTube link appears in the header and on the Contact page.
+
+## 9. Photos, headshots, recordings and sponsor logos
+
+**Event photos** (Home page, "Most Recent Workshop"):
+
+1. Upload the images to `public/images/2026/`. Use JPG or WebP, around 1600
+   pixels wide, with simple file names (`opening-remarks.jpg`, no spaces).
+2. In `src/data/editions/2026.yaml`, replace `photos: []` with:
+   ```yaml
+   photos:
+     - file: /images/2026/opening-remarks.jpg
+       alt: Attendees during the opening remarks
+     - file: /images/2026/panel-1.jpg
+       alt: Panelists discussing AI for space operations
+   ```
+   The `alt` text describes the photo for people using screen readers.
+   The Home page shows the first three photos.
+
+**Speaker headshots:** upload square images to `public/images/2026/speakers/`
+and add `photo:` to the speaker:
+
+```yaml
+  - { name: Melissa Patton, org: Space Grove Ventures, talk: "Keynote: Developing the future of space", photo: /images/2026/speakers/melissa-patton.jpg }
+```
+
+**Recordings:** upload the video to YouTube, then add it under `recordings:`.
+The id is the part of the video address after `watch?v=`
+(for `https://www.youtube.com/watch?v=abc123XYZ`, the id is `abc123XYZ`):
+
+```yaml
+recordings:
+  - title: "Keynote: Developing the future of space"
+    youtube: abc123XYZ
+  - title: "Panel 1: AI for space operations"
+    youtube: def456UVW
+```
+
+**Sponsor logos:** upload the logo (PNG or SVG with a transparent background
+works best) to `public/images/sponsors/`, then change the sponsor's line from
+just a name to:
+
+```yaml
+      - name: Star Catcher
+        website: https://www.starcatcher.com/
+        logo: /images/sponsors/star-catcher.png
+```
+
+## 10. Start a new workshop year
+
+After ASTRA 2027 takes place, the 2027 pages move to the archive and 2028
+becomes the next workshop. Exactly one year can be `status: upcoming` at a
+time.
+
+1. **Create the 2028 file.** Open `src/data/editions/2027.yaml`, copy all of
+   it, then in the `src/data/editions/` folder click **Add file > Create new
+   file**, name it `2028.yaml` and paste. Change `year: 2027` to `year: 2028`,
+   reset the details to "To be announced", set `abstracts: open: false`, and
+   clear the prices and `checkout_embed`. Change the notes at the top that
+   mention 2027.
+2. **Archive 2027.** In `2027.yaml`, change `status: upcoming` to
+   `status: past`, then add the archive parts. The easiest way is to copy
+   these sections from `2026.yaml` and edit them: `theme_line`, `location`,
+   `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `photos`,
+   `program` (with `timezone` and `days`), `speakers`, `panels`,
+   `recordings_note`, `recordings` and `sponsors`. The abstracts, registration
+   and sponsorship sections can stay; they are ignored for past years.
+3. **Update the announcement bar** in `site.yaml` (`bold: ASTRA 2028`,
+   `link: /2028/`).
+
+Everything else updates by itself: the menus, the Home page, the About
+timeline, the Past Workshops page and the Sponsorship page's past sponsors.
+
+The 2027 pages move from `/2027/` to `/past-workshops/2027/`.
+
+If you commit these steps one at a time, the build in between will fail
+because two years (or none) are "upcoming". That's fine: the live site keeps
+its last good version until the last step is committed.
+
+## 11. Connect the forms to a Google Sheet
+
+The Contact, Sponsorship and Abstracts forms can save every entry as a row in
+a Google Sheet. Setup takes about ten minutes and is described in
+[google-apps-script/README.md](google-apps-script/README.md). At the end you
+paste one web address into `src/data/site.yaml`:
+
+```yaml
+forms:
+  endpoint: https://script.google.com/macros/s/.../exec
+```
+
+While `endpoint` is empty, a completed form opens the visitor's email app,
+with the message filled in and addressed to the organizers.
+
+## 12. Use a custom domain
+
+1. Buy the domain (for example `astraworkshop.org`).
+2. In the repository, go to **Settings > Pages > Custom domain**, enter it and
+   save. GitHub shows the DNS records to add at the domain registrar.
+3. Once GitHub shows the domain as verified, tick **Enforce HTTPS**.
+4. Go to **Actions > Deploy website > Run workflow** to rebuild the site, so
+   its links use the new address.
+
+## 13. If something goes wrong
+
+- **The change isn't showing.** Wait two minutes and reload the page (on a
+  phone, close and reopen the tab). Check the **Actions** tab: a yellow dot
+  means it is still building.
+- **A red X in the Actions tab.** Click it, then click **build** and open the
+  **Build the website** step. A message starting with `Problem in` names the
+  file and what is wrong, for example a missing quote or a wrong indent.
+  Fix the file and commit again. The live site keeps showing the last version
+  that built correctly, so visitors never see a broken page.
+- **Undo a change.** Open the file, click **History**, find the version before
+  the change, and copy its text back into the file.

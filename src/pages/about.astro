@@ -1,0 +1,137 @@
+---
+/* =============================================================================
+   ABOUT (the workshop series, not one year)
+   1. Page header
+   2. Mission + who attends            site.yaml: mission, audience
+   3. Topic areas                      site.yaml: topics
+   4. ASTRA through the years          one entry per file in src/data/editions/
+   5. Hosts                            site.yaml: hosts
+   6. Organizing team                  site.yaml: organizers
+   7. Contact prompt
+   ============================================================================= */
+import Page from '../layouts/Page.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import { site, editions, link } from '../lib/data.js';
+
+// Oldest first, so the timeline reads left to right
+const timeline = [...editions].sort((a, b) => a.year - b.year);
+const pad = (n: number) => String(n).padStart(2, '0');
+const numberWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+const labCount = numberWords[site.hosts.length] ?? String(site.hosts.length);
+---
+<Page title="About" description="About the ASTRA Workshop: its mission, topic areas, history, hosting labs and organizing team." current="about">
+  <!-- 1. Page header -->
+  <PageHead
+    label="The Workshop"
+    title="About the ASTRA Workshop"
+    lede="AI, space technology, robotics and sustainability, explored together."
+    dots={[{ x: 170, y: 180, color: '#0AA5F5' }, { x: 532, y: 74, color: '#F7A823' }]}
+  />
+
+  <!-- 2. Mission -->
+  <section class="section" aria-labelledby="mission-title">
+    <div class="container split-wide">
+      <div class="stack-lg">
+        <p class="label" id="mission-title">Mission</p>
+        <p class="statement">{site.mission}</p>
+        <p class="body">{site.missionMore}</p>
+      </div>
+      <aside class="side-card" aria-labelledby="who-title">
+        <h2 class="h3" id="who-title">Who Attends</h2>
+        <ul class="bullets">
+          {site.audience.map((group) => <li>{group}</li>)}
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 3. Topic areas -->
+  <section class="section band-mist" aria-labelledby="topics-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">Topic Areas</p>
+        <h2 class="statement" id="topics-title">What the workshop covers.</h2>
+      </div>
+      <ol class="index">
+        {site.topics.map((topic, index) => <li><span class="mono">{pad(index + 1)}</span>{topic}</li>)}
+      </ol>
+      <p class="small muted" style="margin-top: 20px;">Topic areas are reviewed for each workshop, so this list can change from year to year.</p>
+    </div>
+  </section>
+
+  <!-- 4. Through the years -->
+  <section class="section" aria-labelledby="years-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">History</p>
+        <h2 class="statement" id="years-title">ASTRA through the years.</h2>
+      </div>
+      <ol class="years">
+        {timeline.map((edition) => (
+          <li class:list={['year', { 'is-next': edition.status === 'upcoming' }]}>
+            <span class="year-num">{edition.year}</span>
+            {edition.status === 'past'
+              ? <span class="status status-archive">Archived</span>
+              : <span class="status">{edition.stage}</span>}
+            <p class="body">{edition.status === 'upcoming' ? `The next ASTRA Workshop. ${edition.summary}` : edition.summary}</p>
+            {edition.status === 'past'
+              ? <a class="arrow-link" href={edition.urls.home}>Visit the {edition.year} Archive <Icon name="arrow" /></a>
+              : <a class="arrow-link" href={edition.urls.home}>{edition.name} Overview <Icon name="arrow" /></a>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- 5. Hosts -->
+  <section class="section band-mist" aria-labelledby="hosts-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">Hosted By</p>
+        <h2 class="statement" id="hosts-title">{labCount} {site.hosts.length === 1 ? 'lab' : 'labs'} at {site.university}.</h2>
+      </div>
+      <div class="cols-2">
+        {site.hosts.map((host) => (
+          <article class="panel">
+            <h3 class="h2" translate="no">{host.name}</h3>
+            <p class="muted">{host.description || `${site.university}, ${site.city}`}</p>
+            {host.website && (
+              <a class="arrow-link" href={host.website}>{host.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} <Icon name="external" /></a>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Organizing team -->
+  <section class="section" aria-labelledby="chairs-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">Organizing Team</p>
+        <h2 class="statement" id="chairs-title">Workshop co-chairs.</h2>
+      </div>
+      <ul class="people">
+        {site.organizers.map((person) => (
+          <li class="person">
+            <span class="avatar" aria-hidden="true">{person.initials}</span>
+            <span class="person-text"><strong translate="no">{person.name}</strong><span>{person.role}</span></span>
+          </li>
+        ))}
+      </ul>
+      <p class="small muted" style="margin-top: 20px;">Photos and short bios will be added.</p>
+    </div>
+  </section>
+
+  <!-- 7. Contact prompt -->
+  <section class="band-sky section-tight" aria-labelledby="ask-title">
+    <div class="container cluster" style="justify-content: space-between; gap: 24px 48px;">
+      <div class="stack" style="gap: 8px;">
+        <h2 class="statement" id="ask-title">Questions about ASTRA?</h2>
+        <p class="muted">The organizing team is happy to help.</p>
+      </div>
+      <a class="btn btn-navy" href={link('contact/')}>Contact the Organizers <Icon name="arrow" class="arr" /></a>
+    </div>
+  </section>
+</Page>

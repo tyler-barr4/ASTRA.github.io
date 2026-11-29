@@ -1,0 +1,21 @@
+{
+  "name": "astra-workshop-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Website of the ASTRA Workshop: AI, Space Technology, Robotics and Sustainability.",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@microsoft/focusgroup-polyfill": "^1.6.0",
+    "@oddbird/popover-polyfill": "^0.7.3",
+    "astro": "^7.4.13",
+    "yaml": "^2.9.1"
+  }
+}

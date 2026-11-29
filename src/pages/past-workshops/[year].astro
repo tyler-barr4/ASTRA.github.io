@@ -1,0 +1,211 @@
+---
+/* =============================================================================
+   PAST WORKSHOP ARCHIVE   (address: /past-workshops/2026/)
+   One page per data file with "status: past". The whole page uses the archive
+   colors, so it never reads as current information.
+   1. Archive notice      tells visitors this is a past workshop
+   2. Banner              dates, venue, numbers
+   3. Tabs                Program · Speakers and Panels · Recordings · Sponsors
+   ============================================================================= */
+import Page from '../../layouts/Page.astro';
+import Plate from '../../components/Plate.astro';
+import Icon from '../../components/Icon.astro';
+import SponsorTiers from '../../components/SponsorTiers.astro';
+import { upcoming, pastEditions, link } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return pastEditions.map((edition) => ({ params: { year: String(edition.year) }, props: { edition } }));
+}
+
+const { edition } = Astro.props;
+const tabs = [
+  { id: 'program', label: 'Program' },
+  { id: 'speakers', label: 'Speakers and Panels' },
+  { id: 'recordings', label: 'Recordings' },
+  { id: 'sponsors', label: 'Sponsors' },
+];
+const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kind');
+---
+<Page
+  title={`${edition.name} Archive`}
+  description={`${edition.name}: program, speakers, panels, recordings and sponsors.`}
+  current="archive"
+  archiveYear={edition.year}
+  mainClass="theme-archive"
+>
+  <!-- 1. Archive notice -->
+  <div class="archive-note">
+    <div class="container">
+      <span class="tag"><span class="status status-archive">Archive</span><span>You are viewing a past workshop.</span></span>
+      <a class="arrow-link" href={upcoming.urls.home}>Go to {upcoming.name} <Icon name="arrow" /></a>
+    </div>
+  </div>
+
+  <!-- 2. Banner -->
+  <header class="archive-banner">
+    <svg class="archive-art" viewBox="0 0 680 380" width="680" height="380" fill="none" aria-hidden="true">
+      <g stroke="#33260A" stroke-width="1.2" transform="rotate(-16 340 190)">
+        <ellipse cx="340" cy="190" rx="320" ry="160" stroke-opacity=".14"></ellipse>
+        <ellipse cx="340" cy="190" rx="240" ry="120" stroke-opacity=".2" stroke-dasharray="2 7"></ellipse>
+        <ellipse cx="340" cy="190" rx="160" ry="80" stroke-opacity=".26"></ellipse>
+        <circle cx="180" cy="190" r="7" fill="#6A4D14" stroke="#F7F2E7" stroke-width="3"></circle>
+        <circle cx="566" cy="77" r="7" fill="#F7A823" stroke="#F7F2E7" stroke-width="3"></circle>
+      </g>
+    </svg>
+    <div class="container">
+      <p class="crumbs label"><a href={link('past-workshops/')}>Past Workshops</a><span class="sep" aria-hidden="true">/</span><span>{edition.year}</span></p>
+      <Plate year={edition.year} tag="h1" size="lg" eager />
+      {edition.themeLine && <p class="statement" style="max-width: 24ch;">{edition.themeLine}</p>}
+      <dl class="facts" style="max-width: 720px;">
+        <div><dt>Dates</dt><dd>{edition.dates}</dd></div>
+        <div><dt>Venue</dt><dd>{edition.venue}</dd></div>
+        {edition.location && <div><dt>Location</dt><dd>{edition.location}</dd></div>}
+        {edition.hostedBy && <div><dt>Hosted by</dt><dd>{edition.hostedBy}</dd></div>}
+      </dl>
+      {edition.stats.length > 0 && (
+        <div class="stat-row">
+          {edition.stats.map((stat) => <div class="stat"><b>{stat.value}</b><span>{stat.label}</span></div>)}
+        </div>
+      )}
+    </div>
+  </header>
+
+  <!-- 3. Tabs -->
+  <section class="section-tight" aria-label={`${edition.name} archive`}>
+    <div class="container stack-lg" style="gap: clamp(28px, 3.5vw, 44px);" data-tabs>
+      <div class="tabs" role="tablist" focusgroup="tablist nomemory" aria-label={`${edition.name} archive sections`}>
+        {tabs.map((tab, index) => (
+          <button
+            class="tab"
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            data-panel={`panel-${tab.id}`}
+            aria-selected={index === 0 ? 'true' : 'false'}
+            focusgroupstart={index === 0 ? '' : undefined}
+          >{tab.label}</button>
+        ))}
+      </div>
+
+      <div class="tab-panels">
+        <!-- Program -->
+        <div role="tabpanel" id="panel-program" aria-labelledby="tab-program">
+          <div class="stack-lg">
+            <div class="cluster" style="justify-content: space-between;">
+              <div class="pills" role="group" aria-label="Choose a day" data-days>
+                {edition.program.days.map((day, index) => (
+                  <button class="pill" type="button" data-day={`day-${index + 1}`} aria-pressed={index === 0 ? 'true' : 'false'}>{day.button}</button>
+                ))}
+              </div>
+              {edition.program.timezone && <span class="mono muted">{edition.program.timezone}</span>}
+            </div>
+            <div class="day-panels">
+              {edition.program.days.map((day, index) => (
+                <div class="stack-lg" id={`day-${index + 1}`} hidden={index === 0 ? undefined : 'until-found'}>
+                  <div class="stack" style="gap: 6px;">
+                    <p class="label">{day.title}</p>
+                    <h2 class="h2">{day.theme}</h2>
+                  </div>
+                  <ol class="agenda">
+                    {day.sessions.map((session) => (
+                      <li class={session.kind === 'Break' ? 'is-break' : undefined}>
+                        <span class="time">{session.time}</span>
+                        <span class="what">
+                          <strong>{session.title}</strong>
+                          {session.who && <span>{session.who}</span>}
+                        </span>
+                        {session.kind !== 'Break' && <span class={kindClass(session.kind)}>{session.kind}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <!-- Speakers and panels -->
+        <div role="tabpanel" id="panel-speakers" aria-labelledby="tab-speakers" hidden="until-found">
+          <div class="stack-lg" style="gap: clamp(36px, 5vw, 60px);">
+            <div class="stack" style="gap: 20px;">
+              <h2 class="h2">Keynote and Invited Speakers</h2>
+              <ul class="people" style="grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));">
+                {edition.speakers.map((person) => (
+                  <li class="person">
+                    <span class="avatar" aria-hidden="true">{person.photo ? <img src={link(person.photo)} alt="" loading="lazy" /> : person.initials}</span>
+                    <span class="person-text"><strong>{person.name}</strong><span>{person.org}</span>{person.talk && <em>{person.talk}</em>}</span>
+                  </li>
+                ))}
+              </ul>
+              {edition.speakers.some((person) => !person.photo) && <p class="small muted">Speaker photos will be added.</p>}
+            </div>
+            {edition.panels.length > 0 && (
+              <div class="stack" style="gap: 20px;">
+                <h2 class="h2">Panels</h2>
+                <div class="cols-3">
+                  {edition.panels.map((panel) => (
+                    <article class="card">
+                      <span class="mono" style="color: #6A4D14;">{panel.label}</span>
+                      <h3 class="h3">{panel.title}</h3>
+                      <p>{panel.people}</p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- Recordings -->
+        <div role="tabpanel" id="panel-recordings" aria-labelledby="tab-recordings" hidden="until-found">
+          <div class="stack-lg">
+            <div class="stack" style="gap: 10px;">
+              <h2 class="h2">Recordings</h2>
+              {edition.recordings.length === 0 && edition.recordingsNote && <p class="body">{edition.recordingsNote}</p>}
+            </div>
+            <div class="cols-3">
+              {edition.recordings.length > 0
+                ? edition.recordings.map((video) => (
+                    <figure class="video">
+                      <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${video.youtube}`}
+                        title={video.title || `${edition.name} recording`}
+                        loading="lazy"
+                        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allowfullscreen
+                      ></iframe>
+                      {video.title && <figcaption class="small">{video.title}</figcaption>}
+                    </figure>
+                  ))
+                : [1, 2, 3].map(() => (
+                    <div class="slot video-slot">
+                      <Icon name="play" />
+                      <span>Recording coming soon</span>
+                    </div>
+                  ))}
+            </div>
+          </div>
+        </div>
+
+        <!-- Sponsors -->
+        <div role="tabpanel" id="panel-sponsors" aria-labelledby="tab-sponsors" hidden="until-found">
+          <div class="stack" style="gap: 20px;">
+            <h2 class="h2">Thank You to Our {edition.year} Sponsors</h2>
+            <SponsorTiers groups={edition.sponsors} />
+          </div>
+        </div>
+      </div>
+
+      <hr class="rule" />
+      <div class="cluster" style="justify-content: space-between;">
+        <a class="arrow-link" href={link('past-workshops/')}><Icon name="back" /> All Past Workshops</a>
+        <a class="arrow-link" href={upcoming.urls.home}>Next: {upcoming.name} <Icon name="arrow" /></a>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import '../../scripts/tabs.js';
+  </script>
+</Page>

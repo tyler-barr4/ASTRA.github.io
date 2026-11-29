@@ -1,0 +1,98 @@
+---
+/* =============================================================================
+   SPONSORSHIP
+   1. Page header
+   2. Sponsor the next workshop: status + inquiry form
+      (status and headline: "sponsorship" in the next workshop's data file)
+   3. Past sponsors (archive colors): one group per past workshop
+   ============================================================================= */
+import Page from '../layouts/Page.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import SiteForm from '../components/SiteForm.astro';
+import FieldError from '../components/FieldError.astro';
+import SponsorTiers from '../components/SponsorTiers.astro';
+import { upcoming, pastEditions, contacts, link } from '../lib/data.js';
+
+const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 0);
+---
+<Page title="Sponsorship" description="Sponsor the ASTRA Workshop, and see the organizations that supported past workshops." current="sponsors">
+  <!-- 1. Page header -->
+  <PageHead
+    label="Sponsorship"
+    title="Sponsor the ASTRA Workshop"
+    lede="Sponsors help bring students, researchers, industry, government and policy leaders into the same room."
+    dots={[{ x: 470, y: 180, color: '#F7A823' }, { x: 108, y: 74, color: '#0A1B45' }]}
+  />
+
+  <!-- 2. Sponsor the next workshop -->
+  <section class="section" aria-labelledby="next-title">
+    <div class="container split">
+      <div class="stack-lg">
+        <p class="label">{upcoming.name}</p>
+        <h2 class="statement" id="next-title">{upcoming.sponsorship.headline}</h2>
+        <span class="status">{upcoming.sponsorship.status}</span>
+        <p class="body">Tell us you are interested and we will send the details as soon as they are ready. You can also write to the organizers directly.</p>
+        {upcoming.sponsorship.packet && (
+          <a class="btn btn-outline" href={link(upcoming.sponsorship.packet)} style="align-self: flex-start;">Sponsorship Packet <Icon name="arrow" class="arr" /></a>
+        )}
+        <ul class="people" style="grid-template-columns: 1fr;">
+          {contacts.map((person) => (
+            <li class="person">
+              <span class="avatar" aria-hidden="true">{person.initials}</span>
+              <span class="person-text"><strong translate="no">{person.name}</strong><a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <SiteForm
+          name="Sponsorship"
+          title="Sponsorship Inquiry"
+          submit="Send Inquiry"
+          subject={`Sponsorship inquiry for ${upcoming.name}`}
+          sentTitle="Thank you. Your inquiry was sent."
+          sentText="The organizers will be in touch with the sponsorship details."
+        >
+          <div class="field">
+            <label for="sp-org">Organization <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="sp-org" name="organization" type="text" autocomplete="organization" required aria-invalid="false" data-error="sp-org-error" />
+            <FieldError id="sp-org-error">Enter the name of your organization.</FieldError>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="sp-name">Your name <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="sp-name" name="name" type="text" autocomplete="name" required aria-invalid="false" data-error="sp-name-error" />
+              <FieldError id="sp-name-error">Enter your name.</FieldError>
+            </div>
+            <div class="field">
+              <label for="sp-email">Email <span class="req" aria-hidden="true">*</span></label>
+              <input class="input" id="sp-email" name="email" type="email" autocomplete="email" spellcheck="false" required aria-invalid="false" data-error="sp-email-error" />
+              <FieldError id="sp-email-error">Enter a valid email address, like name@company.com.</FieldError>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sp-note">Message</label>
+            <span class="hint" id="sp-note-hint">Optional. Anything you would like us to know.</span>
+            <textarea class="input" id="sp-note" name="message" autocomplete="off" aria-describedby="sp-note-hint" data-hint="sp-note-hint" style="min-height: 120px;"></textarea>
+          </div>
+        </SiteForm>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Past sponsors: everything in this band is about PAST workshops -->
+  {withSponsors.map((edition) => (
+    <section class="theme-archive section" aria-labelledby={`past-${edition.year}-title`}>
+      <div class="container">
+        <div class="section-head">
+          <p class="label">Past Sponsors</p>
+          <h2 class="statement" id={`past-${edition.year}-title`}>Thank you to the sponsors of {edition.name}.</h2>
+        </div>
+        <SponsorTiers groups={edition.sponsors} />
+        <a class="arrow-link" href={edition.urls.home} style="margin-top: 28px;">Visit the {edition.year} Archive <Icon name="arrow" /></a>
+      </div>
+    </section>
+  ))}
+</Page>

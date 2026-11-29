@@ -1,0 +1,27 @@
+---
+/* Sponsors of one workshop, one row per group ("Sponsors", "Refreshment Support").
+   A sponsor shows its logo when the data file gives one, otherwise its name. */
+import { link } from '../lib/data.js';
+
+interface Props {
+  groups: { group: string; names: { name: string; website: string; logo: string }[] }[];
+}
+const { groups } = Astro.props;
+---
+<div class="tiers" translate="no">
+  {groups.map((group) => (
+    <div class="tier">
+      <h3 class="h3">{group.group}</h3>
+      <ul class="tier-list">
+        {group.names.map((sponsor) => {
+          const face = sponsor.logo ? <img src={link(sponsor.logo)} alt={sponsor.name} loading="lazy" /> : sponsor.name;
+          return (
+            <li class="wordmark">
+              {sponsor.website ? <a href={sponsor.website} style="text-decoration: none;">{face}</a> : face}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  ))}
+</div>

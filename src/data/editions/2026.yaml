@@ -1,0 +1,161 @@
+# =============================================================================
+#  ASTRA 2026 · a past workshop
+#
+#  This file fills the ASTRA 2026 archive page (/past-workshops/2026/), its
+#  card on the Past Workshops page, the "Most Recent Workshop" section on the
+#  Home page and the past sponsors on the Sponsorship page.
+#  Source: ASTRA_Workshop_2026_Trifold_Final.pptx
+# =============================================================================
+
+year: 2026
+# upcoming = the next workshop (only one file at a time); past = archived
+status: past
+
+# Short forms, used in menus and on the archive card: "Oct 8–9 · Daytona Beach, FL"
+short_dates: Oct 8–9
+short_location: Daytona Beach, FL
+
+# Archive banner
+theme_line: Shaping the future of intelligent and sustainable space operations.
+dates: October 8–9, 2026
+venue: Henderson Welcome Center Ballroom, Embry-Riddle Aeronautical University
+location: Daytona Beach, Florida
+hosted_by: XDLab and SRGE Lab
+
+# Numbers in the banner. The Home page shows the first three.
+stats:
+  - value: 2
+    label: Days
+  - value: 2
+    label: Keynotes
+  - value: 6
+    label: Panels
+  - value: 10
+    label: Keynote and Invited Speakers
+
+# One line for the timeline on the About page
+summary: The first ASTRA Workshop. October 8–9 at Embry-Riddle Aeronautical University in Daytona Beach, Florida.
+
+# Card on the Past Workshops page
+card_title: The first ASTRA Workshop
+card_text: Two days, two keynotes and six panels at Embry-Riddle Aeronautical University.
+
+# "Most Recent Workshop" on the Home page
+recap: >-
+  The first ASTRA Workshop took place October 8–9, 2026 at Embry-Riddle
+  Aeronautical University in Daytona Beach, Florida. Thank you to everyone who
+  joined us.
+
+# -----------------------------------------------------------------------------
+#  Event photos (Home page). Put the image files in public/images/2026/ and
+#  list them like this:
+#    - file: /images/2026/opening.jpg
+#      alt: Attendees during the opening remarks
+#  While the list is empty, the Home page shows labelled placeholders.
+# -----------------------------------------------------------------------------
+photos: []
+
+# -----------------------------------------------------------------------------
+#  Program. kind is one of: Keynote, Panel, Talk, Session, Break.
+#  "who" is optional.
+# -----------------------------------------------------------------------------
+program:
+  timezone: All times Eastern
+  days:
+    - button: Day 1 · Thu, Oct 8
+      title: Day 1 · Thursday, October 8
+      theme: Intelligent systems, orbital operations and the space economy
+      sessions:
+        - { time: "7:45 AM", title: Registration and coffee, kind: Break }
+        - { time: "8:30 AM", title: Opening remarks, who: Organizing team and Dean Jim Gregory, kind: Session }
+        - { time: "9:00 AM", title: Developing the future of space, who: "Melissa Patton, Space Grove Ventures", kind: Keynote }
+        - { time: "9:30 AM", title: "Panel 1: AI for space operations", who: "Amit Jain, Rama Afullo, Minh Nguyen, Aleksandr Kazachkov, Trevor Perrott", kind: Panel }
+        - { time: "10:15 AM", title: Coffee and networking, kind: Break }
+        - { time: "10:45 AM", title: AI data centers and parabolic flight, who: "Rama Afullo, Satlyt · Robert Ward, Mu-g Technologies", kind: Talk }
+        - { time: "11:10 AM", title: Fireside chat, who: "Aiden O’Leary, Star Catcher", kind: Talk }
+        - { time: "11:45 AM", title: Launch Is Not Solved, who: "Kyra Jorgensen, Stoke Space", kind: Talk }
+        - { time: "12:30 PM", title: Lunch and sponsor networking, kind: Break }
+        - { time: "1:30 PM", title: "Panel 2: Operating in a crowded orbit", who: "Hang Woon Lee, Carolin E. Frueh, Kathleen Brett, Katherine Melbourne", kind: Panel }
+        - { time: "2:15 PM", title: Beyond the Flight, who: "Robert Ferl, University of Florida", kind: Talk }
+        - { time: "3:00 PM", title: Coffee and networking, kind: Break }
+        - { time: "3:30 PM", title: "Panel 3: Commercial space and innovation", who: "Cassie Lee, Tyler Sirois, Stephanie Wheeler, Cliff Higgins, Robert Fabian", kind: Panel }
+        - { time: "4:15 PM", title: Aerospace workforce session, who: Burt Dicht and Isabella Trezza, kind: Session }
+        - { time: "4:50 PM", title: Space Needs a Translator, who: "Camille Bergin, Star Catcher", kind: Talk }
+        - { time: "5:30 PM", title: Closing remarks, kind: Session }
+    - button: Day 2 · Fri, Oct 9
+      title: Day 2 · Friday, October 9
+      theme: Robotics, responsible innovation and resilient space operations
+      sessions:
+        - { time: "8:15 AM", title: Doors open and coffee social, kind: Break }
+        - { time: "9:00 AM", title: Day 2 welcome, kind: Session }
+        - { time: "9:10 AM", title: System 3 Judgment, who: "Tim Chrisman, TENET Intelligence", kind: Keynote }
+        - { time: "10:00 AM", title: "Panel 4: Policy and governance", who: "Kim Kendall, Michelle L.D. Hanlon, Sonja Schmer-Galunder, Alain Berinstain, Miles Lifson", kind: Panel }
+        - { time: "11:00 AM", title: Coffee and networking, kind: Break }
+        - { time: "11:30 AM", title: "Panel 5: Space robotics and autonomy", who: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan", kind: Panel }
+        - { time: "12:15 PM", title: Lunch, kind: Break }
+        - { time: "12:45 PM", title: Student posters and judging, kind: Session }
+        - { time: "1:30 PM", title: "Panel 6: Resilient space operations", who: "Matthew Reinhart, Muhammed Hunain, Dillon Cox, Pete Muend", kind: Panel }
+        - { time: "2:15 PM", title: Engineering the Mission, who: "Travis Hobbs, Skyward Dynamics", kind: Talk }
+        - { time: "3:00 PM", title: Coffee and tea break, kind: Break }
+        - { time: "4:15 PM", title: Always More to Learn, who: "Sierra Calhoun-Pollard, University of Florida", kind: Talk }
+        - { time: "5:00 PM", title: Awards and final remarks, kind: Session }
+
+# -----------------------------------------------------------------------------
+#  Keynote and invited speakers. To add a headshot, put the image in
+#  public/images/2026/speakers/ and add a line like  photo: /images/2026/speakers/melissa-patton.jpg
+# -----------------------------------------------------------------------------
+speakers:
+  - { name: Melissa Patton, org: Space Grove Ventures, talk: "Keynote: Developing the future of space" }
+  - { name: Tim Chrisman, org: TENET Intelligence, talk: "Keynote: System 3 Judgment" }
+  - { name: Rama Afullo, org: Satlyt, talk: AI data centers and parabolic flight }
+  - { name: Robert Ward, org: Mu-g Technologies, talk: AI data centers and parabolic flight }
+  - { name: Aiden O’Leary, org: Star Catcher, talk: Fireside chat }
+  - { name: Kyra Jorgensen, org: Stoke Space, talk: Launch Is Not Solved }
+  - { name: Robert Ferl, org: University of Florida, talk: Beyond the Flight }
+  - { name: Camille Bergin, org: Star Catcher, talk: Space Needs a Translator }
+  - { name: Travis Hobbs, org: Skyward Dynamics, talk: Engineering the Mission }
+  - { name: Sierra Calhoun-Pollard, org: University of Florida, talk: Always More to Learn }
+
+panels:
+  - { label: Panel 1, title: AI for space operations, people: "Amit Jain, Rama Afullo, Minh Nguyen, Aleksandr Kazachkov, Trevor Perrott" }
+  - { label: Panel 2, title: "Crowded orbit: traffic, sustainability and operations", people: "Hang Woon Lee, Carolin E. Frueh, Kathleen Brett, Katherine Melbourne" }
+  - { label: Panel 3, title: Commercial space and innovation, people: "Cassie Lee, Tyler Sirois, Stephanie Wheeler, Cliff Higgins, Robert Fabian" }
+  - { label: Panel 4, title: "Policy, governance and regulation", people: "Kim Kendall, Michelle L.D. Hanlon, Sonja Schmer-Galunder, Alain Berinstain, Miles Lifson" }
+  - { label: Panel 5, title: "Space robotics, autonomy and future systems", people: "Robert Katz, Eric Jing Du, Kostas Sierros, Praveen Elavazhagan" }
+  - { label: Panel 6, title: Resilient space operations, people: "Matthew Reinhart, Muhammed Hunain, Dillon Cox, Pete Muend" }
+
+# -----------------------------------------------------------------------------
+#  Recordings. Add one entry per YouTube video; "youtube" is the video id, the
+#  part after watch?v= in the video's address:
+#    - title: "Keynote: Developing the future of space"
+#      youtube: VIDEO_ID
+#  While the list is empty, the page shows "Recording coming soon" tiles.
+# -----------------------------------------------------------------------------
+recordings_note: >-
+  Recordings from ASTRA 2026 are being prepared. They will be published on the
+  ASTRA YouTube channel and added to this page.
+recordings: []
+
+# -----------------------------------------------------------------------------
+#  Sponsors, grouped. The Home page shows the first group. A sponsor can be
+#  just a name, or a name with a website and a logo file in public/images/sponsors/:
+#    - name: Star Catcher
+#      website: https://www.example.com/
+#      logo: /images/sponsors/star-catcher.png
+# -----------------------------------------------------------------------------
+sponsors:
+  - group: Sponsors
+    names:
+      - Star Catcher
+      - Coca-Cola Florida
+      - ClimaVision
+      - Vaya Space
+      - CareerSource FL
+      - BRPH
+      - Satlyt
+      - Copper Moon Coffee
+  - group: Refreshment Support
+    names:
+      - Copper Moon Coffee
+      - Coca-Cola Florida
+      - Red Bull Florida

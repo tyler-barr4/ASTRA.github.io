@@ -1,0 +1,207 @@
+---
+/* =============================================================================
+   HOME
+   1. Hero            what the ASTRA Workshop is
+   2. Next workshop   the upcoming workshop and its current status
+   3. About           mission + why people come
+   4. Take part       present, attend, sponsor
+   5. Last workshop   short recap of the most recent workshop (archive colors)
+   The facts and statuses come from src/data/editions/; the mission from site.yaml.
+   ============================================================================= */
+import Page from '../layouts/Page.astro';
+import Plate from '../components/Plate.astro';
+import Icon from '../components/Icon.astro';
+import { site, upcoming, latestPast, hostNames, link } from '../lib/data.js';
+
+// Colors of the four orbits, in the same order as site.themes
+const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
+---
+<Page title={site.name} current="home">
+  <!-- 1. Hero -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="label rise">The ASTRA Workshop</p>
+        <h1 class="display rise rise-2">Shaping the future of <strong>intelligent and sustainable</strong> space operations.</h1>
+        <p class="lede rise rise-3">A workshop series on AI, space technology, robotics and sustainability, hosted by {hostNames} at {site.university}.</p>
+        <div class="cluster rise rise-4" style="gap: 14px 28px; margin-top: 6px;">
+          <a class="btn btn-navy" href={link('about/')}>About the Workshop <Icon name="arrow" class="arr" /></a>
+          {latestPast && <a class="arrow-link" href={latestPast.urls.home}>See {latestPast.name} <Icon name="arrow" /></a>}
+        </div>
+      </div>
+
+      <!-- Orbit drawing: one orbit for each ASTRA theme -->
+      <div class="orrery" data-orrery>
+        <svg viewBox="0 0 560 400" width="560" height="400" role="img" aria-label="Four orbits around a globe, one for each ASTRA theme">
+          <g class="starmark">
+            <path d="M52 64v14M45 71h14"></path>
+            <path d="M498 52v10M493 57h10"></path>
+            <path d="M520 318v14M513 325h14"></path>
+            <path d="M84 338v10M79 343h10"></path>
+            <path d="M300 24v8M296 28h8"></path>
+          </g>
+          <g transform="rotate(-16 280 200)">
+            <ellipse class="orbit" cx="280" cy="200" rx="110" ry="66"></ellipse>
+            <ellipse class="orbit" cx="280" cy="200" rx="160" ry="96"></ellipse>
+            <ellipse class="orbit-dash" cx="280" cy="200" rx="212" ry="127"></ellipse>
+            <ellipse class="orbit" cx="280" cy="200" rx="266" ry="160"></ellipse>
+            <!-- Shown when motion is off -->
+            <circle class="sat sat-still sat-1" cx="176.6" cy="177.4" r="8"></circle>
+            <circle class="sat sat-still sat-2" cx="402.6" cy="138.3" r="8"></circle>
+            <circle class="sat sat-still sat-3" cx="207.5" cy="319.3" r="8"></circle>
+            <circle class="sat sat-still sat-4" cx="530" cy="254.7" r="8"></circle>
+            <!-- Shown when motion is on: these travel along the orbits -->
+            <circle class="sat sat-move sat-1" r="8"></circle>
+            <circle class="sat sat-move sat-2" r="8"></circle>
+            <circle class="sat sat-move sat-3" r="8"></circle>
+            <circle class="sat sat-move sat-4" r="8"></circle>
+          </g>
+          <circle class="globe" cx="280" cy="200" r="46"></circle>
+          <ellipse class="globe-line" cx="280" cy="200" rx="46" ry="17"></ellipse>
+          <ellipse class="globe-line" cx="280" cy="200" rx="19" ry="46"></ellipse>
+          <path class="globe-line" d="M234 200h92M280 154v92"></path>
+        </svg>
+        <div class="cluster" style="gap: 10px 20px;">
+          <ul class="legend">
+            {site.themes.map((theme, index) => <li><i style={`background: ${themeColors[index % themeColors.length]};`}></i>{theme}</li>)}
+          </ul>
+          <button class="motion-toggle" type="button">Pause Orbits</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="band-sky flow-root">
+    <!-- 2. Next workshop -->
+    <section class="container next-wrap" aria-labelledby="next-title">
+      <div class="next-panel on-dark">
+        <div class="next-lead">
+          <p class="label" id="next-title">Next Workshop</p>
+          <Plate year={upcoming.year} outline href={upcoming.urls.home} ink="#FFFFFF" mark="white" />
+        </div>
+        <dl class="next-facts">
+          <dt>Dates</dt><dd>{upcoming.dates}</dd>
+          <dt>Venue</dt><dd>{upcoming.venue}</dd>
+          <dt>Abstracts</dt><dd>{upcoming.abstracts.status}</dd>
+          <dt>Registration</dt><dd>{upcoming.registration.status}</dd>
+        </dl>
+        <div class="next-actions">
+          <a class="btn btn-primary" href={upcoming.urls.home}>{upcoming.name} Overview <Icon name="arrow" class="arr" /></a>
+          <a class="btn btn-outline-light" href={upcoming.urls.abstracts}>Call for Abstracts</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. About -->
+    <section class="container section" aria-labelledby="about-title">
+      <div class="split">
+        <div class="stack-lg">
+          <p class="label" id="about-title">About the Workshop</p>
+          <p class="statement">{site.mission}</p>
+          <p class="body">{site.missionMore}</p>
+          <a class="arrow-link" href={link('about/')}>More About ASTRA <Icon name="arrow" /></a>
+        </div>
+        <ul class="reasons">
+          <li>
+            <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="6"></circle><circle cx="15" cy="12" r="6"></circle></svg></span>
+            <strong>Research Meets Industry</strong>
+            <span>Technical research shares the program with commercial innovation.</span>
+          </li>
+          <li>
+            <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6" r="2.5"></circle><circle cx="5" cy="17" r="2.5"></circle><circle cx="19" cy="17" r="2.5"></circle><path d="M10.6 8.2L6.4 14.8M13.4 8.2l4.2 6.6M7.5 17h9"></path></svg></span>
+            <strong>Every Perspective in One Room</strong>
+            <span>Academia, industry, government and policy take part in the same conversations.</span>
+          </li>
+          <li>
+            <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 2.4 4.5 5.6 4.5 9.2V16h-9v-3.8C7.5 8.6 9 5.4 12 3z"></path><path d="M7.5 13L5 16v3l2.5-1.5M16.5 13l2.5 3v3l-2.5-1.5M10.5 20h3"></path><circle cx="12" cy="10" r="1.6"></circle></svg></span>
+            <strong>Built for the Next Generation</strong>
+            <span>Students and early-career professionals are part of the workshop.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. Take part -->
+  <section class="section" aria-labelledby="part-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="label">Take Part</p>
+        <h2 class="statement" id="part-title">Three ways to be part of the next ASTRA Workshop.</h2>
+      </div>
+      <div class="ways">
+        <a class="way" href={upcoming.urls.abstracts}>
+          <span class="medal" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="20" height="13" rx="1"></rect><path d="M14 18v5M9 23h10M9 10h10M9 13.5h6"></path></svg></span>
+          <h3 class="h2">Present</h3>
+          <p>Share your work as a talk or a poster.</p>
+          <span class="status">{upcoming.abstracts.open ? 'Call open' : `Call ${upcoming.abstracts.status.toLowerCase()}`}</span>
+          <span class="arrow-link">Call for Abstracts <Icon name="arrow" /></span>
+        </a>
+        <a class="way" href={upcoming.urls.registration}>
+          <span class="medal" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a2 2 0 002-2h16a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H6a2 2 0 00-2-2v-2a2 2 0 000-4z"></path><path d="M17 8.5v2M17 13v2M17 17.5v2"></path></svg></span>
+          <h3 class="h2">Attend</h3>
+          <p>Join the sessions and meet the community.</p>
+          <span class="status">Registration {upcoming.registration.status.toLowerCase()}</span>
+          <span class="arrow-link">Registration <Icon name="arrow" /></span>
+        </a>
+        <a class="way" href={link('sponsorship/')}>
+          <span class="medal" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L14 18.9 8.1 22l1.2-6.5-4.8-4.6 6.6-.9z"></path></svg></span>
+          <h3 class="h2">Sponsor</h3>
+          <p>Support the workshop and reach its community.</p>
+          <span class="status">{upcoming.sponsorship.status}</span>
+          <span class="arrow-link">Sponsorship <Icon name="arrow" /></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Last workshop: everything in this band is about a PAST workshop -->
+  {latestPast && (
+    <section class="theme-archive section" aria-labelledby="last-title">
+      <div class="container stack-lg" style="gap: clamp(36px, 5vw, 64px);">
+        <div class="split" style="align-items: center;">
+          <div class="stack-lg">
+            <p class="label" id="last-title">Most Recent Workshop</p>
+            <Plate year={latestPast.year} href={latestPast.urls.home} ink="#33260A" />
+            <p class="body">{latestPast.recap}</p>
+            <div class="stat-row">
+              {latestPast.stats.slice(0, 3).map((stat) => <div class="stat"><b>{stat.value}</b><span>{stat.label}</span></div>)}
+            </div>
+            <div class="cluster" style="gap: 14px 28px;">
+              <a class="btn btn-bronze" href={latestPast.urls.home}>Visit the {latestPast.year} Archive <Icon name="arrow" class="arr" /></a>
+              <a class="arrow-link" href={link('past-workshops/')}>All Past Workshops <Icon name="arrow" /></a>
+            </div>
+          </div>
+          <figure class="stack" style="gap: 10px;">
+            <div class="mosaic">
+              {latestPast.photos.length > 0
+                ? latestPast.photos.slice(0, 3).map((photo) => <img src={link(photo.file)} alt={photo.alt} loading="lazy" />)
+                : [1, 2, 3].map(() => <div class="slot">{latestPast.name} photo</div>)}
+            </div>
+            {latestPast.photos.length === 0 && <figcaption class="small muted">Event photos will be added here when they are ready.</figcaption>}
+          </figure>
+        </div>
+
+        {latestPast.sponsors.length > 0 && (
+          <div class="stack" style="gap: 20px;">
+            <div class="cluster" style="justify-content: space-between;">
+              <h2 class="h3">Thank You to Our {latestPast.year} Sponsors</h2>
+              <a class="arrow-link" href={link('sponsorship/')}>Sponsor the Next Workshop <Icon name="arrow" /></a>
+            </div>
+            <ul class="logo-grid" translate="no">
+              {latestPast.sponsors[0].names.map((sponsor) => (
+                <li class="wordmark">
+                  {sponsor.logo ? <img src={link(sponsor.logo)} alt={sponsor.name} loading="lazy" /> : sponsor.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
+  <script>
+    import '../scripts/orbits.js';
+  </script>
+</Page>

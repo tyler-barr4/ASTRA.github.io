@@ -1,0 +1,195 @@
+---
+/* =============================================================================
+   NEXT WORKSHOP · CALL FOR ABSTRACTS   (address: /2027/call-for-abstracts/)
+   1. Title + status notice     "abstracts" in the data file
+   2. Formats, what to submit, key dates, topic areas
+   3. Submission form           a preview while "open: false", sends once "open: true"
+   ============================================================================= */
+import Page from '../../layouts/Page.astro';
+import SiteForm from '../../components/SiteForm.astro';
+import FieldError from '../../components/FieldError.astro';
+import { site, upcoming } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return [{ params: { year: String(upcoming.year) } }];
+}
+const call = upcoming.abstracts;
+const topics = call.topics.length > 0 ? call.topics : site.topics;
+---
+<Page title={`Call for Abstracts · ${upcoming.name}`} description={`Call for abstracts for ${upcoming.name}: present your work as a talk or a poster.`} current="abstracts" edition="abstracts">
+  <section class="section">
+    <div class="container stack-lg" style="gap: clamp(32px, 4vw, 52px);">
+      <!-- 1. Title + status -->
+      <div class="stack" style="gap: 14px;">
+        <p class="label">{upcoming.name}</p>
+        <h1 class="display display-sm">Call for Abstracts</h1>
+      </div>
+      {(call.notice || call.noticeDetail) && (
+        <div class="notice">
+          <div class="notice-text">
+            {call.notice && <strong>{call.notice}</strong>}
+            {call.noticeDetail && <span class="muted">{call.noticeDetail}</span>}
+          </div>
+          <span class:list={['status', { 'status-live': call.open }]}>{call.status}</span>
+        </div>
+      )}
+
+      <!-- 2. Details -->
+      <div class="split-wide">
+        <div class="stack-lg" style="gap: 36px;">
+          <div class="stack">
+            <h2 class="h2">Talk or Poster</h2>
+            <p class="body">You choose how you would like to present when you submit. Format details will be shared with the call.</p>
+          </div>
+          <div class="pair">
+            <div class="card">
+              <h3 class="h3">Talk</h3>
+              <p>Present your work as an oral presentation.</p>
+            </div>
+            <div class="card">
+              <h3 class="h3">Poster</h3>
+              <p>Present your work as a poster.</p>
+            </div>
+          </div>
+          <div class="stack">
+            <h2 class="h2">What You’ll Submit</h2>
+            <ul class="bullets">
+              <li>Your presentation format: talk or poster</li>
+              <li>A title and an abstract</li>
+              <li>Authors and affiliations</li>
+              <li>The topic area that fits best</li>
+              <li>A contact email</li>
+            </ul>
+          </div>
+        </div>
+
+        <aside class="stack-lg" aria-label="Key dates and topic areas">
+          <div class="side-card">
+            <h2 class="h3">Key Dates</h2>
+            <dl class="facts">
+              {call.dates.map((row) => <div><dt>{row.label}</dt><dd>{row.date}</dd></div>)}
+            </dl>
+          </div>
+          <div class="side-card">
+            <h2 class="h3">Topic Areas</h2>
+            <ul class="bullets">
+              {topics.map((topic) => <li>{topic}</li>)}
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Submission form -->
+  <section class="section band-mist" aria-labelledby="form-title">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <p class="label">Submission Form</p>
+        {call.open ? (
+          <>
+            <h2 class="statement" id="form-title">Submit your abstract.</h2>
+            <p class="body">Your submission goes straight to the organizers.</p>
+          </>
+        ) : (
+          <>
+            <h2 class="statement" id="form-title">Preview the submission form.</h2>
+            <p class="body">This is a working preview. Nothing is sent until the call opens.</p>
+          </>
+        )}
+      </div>
+
+      <SiteForm
+        name="Abstracts"
+        submit="Submit Abstract"
+        subject={`Abstract submission for ${upcoming.name}`}
+        preview={!call.open}
+        chip={call.open ? undefined : 'Preview only'}
+        sentTitle="Thank you. Your abstract was submitted."
+        sentText="The organizers will contact you by email about the next steps."
+        previewText="The call for abstracts is not open yet, so this form is only a preview. When the call opens, this form will send your abstract to the organizers."
+      >
+        <fieldset class="field">
+          <legend>Presentation format <span class="req" aria-hidden="true">*</span></legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="format" value="Talk" required data-error="abs-format-error" /><span>Talk</span></label>
+            <label class="choice"><input type="radio" name="format" value="Poster" required data-error="abs-format-error" /><span>Poster</span></label>
+          </div>
+          <FieldError id="abs-format-error">Choose talk or poster.</FieldError>
+        </fieldset>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="abs-name">Full name <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="abs-name" name="name" type="text" autocomplete="name" required aria-invalid="false" data-error="abs-name-error" />
+            <FieldError id="abs-name-error">Enter your full name.</FieldError>
+          </div>
+          <div class="field">
+            <label for="abs-email">Email <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="abs-email" name="email" type="email" autocomplete="email" spellcheck="false" required aria-invalid="false" data-error="abs-email-error" />
+            <FieldError id="abs-email-error">Enter a valid email address, like name@university.edu.</FieldError>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="abs-org">Affiliation <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" id="abs-org" name="affiliation" type="text" autocomplete="organization" required aria-invalid="false" data-error="abs-org-error" />
+            <FieldError id="abs-org-error">Enter your university, company or organization.</FieldError>
+          </div>
+          <div class="field">
+            <label for="abs-stage">Career stage</label>
+            <select class="input" id="abs-stage" name="career_stage" autocomplete="off">
+              <option value="">Select one (optional)</option>
+              <option>Student</option>
+              <option>Early career</option>
+              <option>Faculty or researcher</option>
+              <option>Industry</option>
+              <option>Government</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="abs-topic">Topic area <span class="req" aria-hidden="true">*</span></label>
+          <select class="input" id="abs-topic" name="topic" autocomplete="off" required aria-invalid="false" data-error="abs-topic-error">
+            <option value="">Select a topic area</option>
+            {topics.map((topic) => <option>{topic}</option>)}
+            <option>Other</option>
+          </select>
+          <FieldError id="abs-topic-error">Select the topic area that fits best.</FieldError>
+        </div>
+
+        <div class="field">
+          <label for="abs-title">Title <span class="req" aria-hidden="true">*</span></label>
+          <input class="input" id="abs-title" name="title" type="text" autocomplete="off" required aria-invalid="false" data-error="abs-title-error" />
+          <FieldError id="abs-title-error">Enter the title of your talk or poster.</FieldError>
+        </div>
+
+        <div class="field">
+          <label for="abs-text">Abstract <span class="req" aria-hidden="true">*</span></label>
+          {call.wordLimit && <span class="hint" id="abs-text-hint">Up to {call.wordLimit} words.</span>}
+          <textarea
+            class="input"
+            id="abs-text"
+            name="abstract"
+            autocomplete="off"
+            required
+            aria-invalid="false"
+            aria-describedby={call.wordLimit ? 'abs-text-hint' : undefined}
+            data-hint={call.wordLimit ? 'abs-text-hint' : undefined}
+            data-error="abs-text-error"
+          ></textarea>
+          <FieldError id="abs-text-error">Enter your abstract.</FieldError>
+        </div>
+
+        <div class="field">
+          <label for="abs-authors">Co-authors</label>
+          <span class="hint" id="abs-authors-hint">Optional. One per line, with affiliation.</span>
+          <textarea class="input" id="abs-authors" name="coauthors" autocomplete="off" aria-describedby="abs-authors-hint" data-hint="abs-authors-hint" style="min-height: 104px;"></textarea>
+        </div>
+      </SiteForm>
+    </div>
+  </section>
+</Page>
