@@ -114,7 +114,7 @@ const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replac
           const logo = logoOf(host.logo);
           return (
             <article class="panel lab">
-              {logo && <Image class="lab-logo" src={logo} alt={`${host.name} logo`} height={96} densities={[1, 2]} loading="lazy" />}
+              {logo && <Image class="lab-logo" src={logo} alt={`${host.name} logo`} height={220} densities={[1, 2]} quality={90} loading="lazy" />}
               <header class="stack" style="gap: 4px;">
                 <h3 class="h2" translate="no">{host.name}</h3>
                 {(host.fullName || host.lead) && <p class="muted small">{[host.fullName, host.lead].filter(Boolean).join(' · ')}</p>}

@@ -570,7 +570,9 @@ body { margin: 0; }
 .panelists span { font-size: 14.5px; color: var(--muted-c); }
 
 /* Hosting labs (About page) */
-.page .lab-logo { display: block; align-self: flex-start; width: auto; height: 96px; max-width: 100%; object-fit: contain; border-radius: var(--radius); }
+.lab { container-type: inline-size; }
+/* Both lab logos share one height, small enough for the widest logo (XDLab, about 1.64:1) to fit the card */
+.page .lab-logo { display: block; align-self: flex-start; width: auto; height: min(220px, 60.8cqi); max-width: 100%; object-fit: contain; border-radius: var(--radius); }
 .lab > p { color: var(--text-c); max-width: 62ch; }
 .lab > footer { margin-top: auto; padding-top: 4px; }
 
