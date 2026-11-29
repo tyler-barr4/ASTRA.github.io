@@ -571,8 +571,10 @@ body { margin: 0; }
 
 /* Hosting labs (About page) */
 .lab { container-type: inline-size; }
-/* Both lab logos share one height, small enough for the widest logo (XDLab, about 1.74:1) to fit the card */
-.page .lab-logo { display: block; align-self: flex-start; width: auto; height: min(220px, 57.6cqi); max-width: 100%; object-fit: contain; border-radius: var(--radius); }
+/* Each logo sits centered in a stage of the same height, so the lab names line up.
+   The stage is sized from the card's own width so the widest logo always fits. */
+.lab-logo-stage { --stage-h: clamp(132px, 52cqi, 200px); display: flex; align-items: center; justify-content: center; height: var(--stage-h); padding-block: 8px 28px; margin-bottom: 10px; border-bottom: 1px solid var(--line); box-sizing: content-box; }
+.page .lab-logo { display: block; width: auto; height: var(--stage-h); max-width: 100%; object-fit: contain; }
 .lab > p { color: var(--text-c); max-width: 62ch; }
 .lab > footer { margin-top: auto; padding-top: 4px; }
 
