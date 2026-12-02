@@ -337,12 +337,17 @@ with the message filled in and addressed to the organizers.
 
 ## 12. Use a custom domain
 
-1. Buy the domain (for example `astraworkshop.org`).
-2. In the repository, go to **Settings > Pages > Custom domain**, enter it and
-   save. GitHub shows the DNS records to add at the domain registrar.
-3. Once GitHub shows the domain as verified, tick **Enforce HTTPS**.
-4. Go to **Actions > Deploy website > Run workflow** to rebuild the site, so
-   its links use the new address.
+The site is served at **astraworkshop.org**. The domain's DNS records point to
+GitHub Pages, and the domain is saved in **Settings > Pages > Custom domain**.
+
+- **To move to a different domain:** add its DNS records at the registrar (see
+  GitHub's "Managing a custom domain for your GitHub Pages site" guide), enter
+  it in **Settings > Pages > Custom domain**, then go to **Actions > Deploy
+  website > Run workflow** so the site's links use the new address. Update
+  `public/CNAME` to match.
+- **Keep Enforce HTTPS ticked** in **Settings > Pages**.
+- **Renew the domain every year** at the registrar. If it lapses, the site
+  goes offline and someone else could buy the name.
 
 ## 13. If something goes wrong
 

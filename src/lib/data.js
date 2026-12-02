@@ -15,8 +15,9 @@ const editionTexts = import.meta.glob('../data/editions/*.yaml', {
 });
 
 /* ---- Links ------------------------------------------------------------------
-   The site lives in a folder on GitHub Pages (/ASTRA.github.io/), so links to
-   its own pages and files are written with link('about/') instead of '/about/'. */
+   Links to the site's own pages and files are written with link('about/')
+   instead of '/about/', so they still work if the site is ever served from a
+   folder (as it was on tyler-barr4.github.io/ASTRA.github.io/). */
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function link(path = '') {

@@ -1,15 +1,15 @@
 // Astro settings for the ASTRA Workshop website.
 //
-// The GitHub Pages workflow (.github/workflows/deploy.yml) passes in the site address
-// (SITE_URL) and the folder the site lives in (BASE_PATH). Today that is
-// https://tyler-barr4.github.io/ASTRA.github.io/. When the site moves to its own domain,
-// GitHub reports the new address and an empty folder, so nothing here needs to change.
+// The site lives at https://astraworkshop.org/. The GitHub Pages workflow
+// (.github/workflows/deploy.yml) passes in the address GitHub reports (SITE_URL) and
+// the folder the site lives in (BASE_PATH), so the build always matches the
+// Pages settings. The values below are used for local previews.
 import { defineConfig } from 'astro/config';
 
-const base = process.env.BASE_PATH ?? '/ASTRA.github.io';
+const base = process.env.BASE_PATH ?? '';
 
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://tyler-barr4.github.io',
+  site: process.env.SITE_URL || 'https://astraworkshop.org',
   base: base || '/',
   // Page addresses end in a slash: /about/, /2027/registration/
   trailingSlash: 'always',

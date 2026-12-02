@@ -4,7 +4,7 @@ Website for the ASTRA Workshop series (AI, Space Technology, Robotics and
 Sustainability), hosted by XDLab and SRGE Lab at Embry-Riddle Aeronautical
 University in Daytona Beach, Florida.
 
-Live site: https://tyler-barr4.github.io/ASTRA.github.io/
+Live site: https://astraworkshop.org/
 
 **Updating the content?** Start with [HOW-TO-UPDATE.md](HOW-TO-UPDATE.md).
 Most changes are a few lines in one text file and can be made right on GitHub.
@@ -56,7 +56,7 @@ Needs [Node.js](https://nodejs.org/) 22.12 or newer.
 
 ```sh
 npm install        # once
-npm run dev        # live preview at http://localhost:4321/ASTRA.github.io/
+npm run dev        # live preview at http://localhost:4321/
 npm run build      # builds the site into dist/
 npm run preview    # serves the built site
 ```
