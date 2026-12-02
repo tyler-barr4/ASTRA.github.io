@@ -49,6 +49,8 @@ one to two minutes after it is committed.
 
 One-time setup: in the repository's **Settings > Pages**, set
 **Build and deployment > Source** to **GitHub Actions**.
+The custom domain (`astraworkshop.org`) is saved on the same page, with
+**Enforce HTTPS** ticked.
 
 ## Working on it locally
 
