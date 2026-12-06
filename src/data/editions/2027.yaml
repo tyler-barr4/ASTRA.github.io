@@ -17,6 +17,9 @@ status: upcoming
 # Shown in the ASTRA 2027 banner and the Home page panel
 stage: In planning
 dates: To be announced
+# Same dates as year-month-day, for search engines. Leave empty ("") until confirmed.
+start_date: ""
+end_date: ""
 venue: To be announced
 
 # One line for the ASTRA 2027 menu and the timeline on the About page

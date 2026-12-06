@@ -11,7 +11,7 @@ import Page from '../../layouts/Page.astro';
 import Plate from '../../components/Plate.astro';
 import Icon from '../../components/Icon.astro';
 import SponsorTiers from '../../components/SponsorTiers.astro';
-import { upcoming, pastEditions, link } from '../../lib/data.js';
+import { upcoming, pastEditions, link, eventLabel } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return pastEditions.map((edition) => ({ params: { year: String(edition.year) }, props: { edition } }));
@@ -32,6 +32,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
   current="archive"
   archiveYear={edition.year}
   mainClass="theme-archive"
+  labels={[eventLabel(edition, new URL(Astro.url.pathname, Astro.site).href)]}
 >
   <!-- 1. Archive notice -->
   <div class="archive-note">

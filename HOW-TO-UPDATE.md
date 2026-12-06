@@ -91,7 +91,13 @@ venue: Henderson Welcome Center Ballroom, Embry-Riddle Aeronautical University
 summary: October 7–8 at Embry-Riddle Aeronautical University in Daytona Beach, Florida.
 short_dates: Oct 7–8
 short_location: Daytona Beach, FL
+start_date: "2027-10-07"
+end_date: "2027-10-08"
 ```
+
+`start_date` and `end_date` are the same dates written year-month-day. They
+let Google show the workshop in event search results, so fill them in once the
+dates are final.
 
 `stage` is the status shown in the ASTRA 2027 banner, on the Past Workshops
 page and in the About page timeline (for example "In planning", "Confirmed",

@@ -20,6 +20,9 @@ short_location: Daytona Beach, FL
 # Archive banner
 theme_line: Shaping the future of intelligent and sustainable space operations.
 dates: October 8–9, 2026
+# Same dates as year-month-day, for search engines. Leave empty ("") until confirmed.
+start_date: "2026-10-08"
+end_date: "2026-10-09"
 venue: Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University
 location: Daytona Beach, Florida
 hosted_by: XDLab and SRGE Lab

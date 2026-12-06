@@ -169,6 +169,8 @@ function readEdition(path, source) {
     shortLocation: text(raw.short_location),
     themeLine: text(raw.theme_line),
     dates: text(raw.dates) || 'To be announced',
+    startDate: text(raw.start_date),
+    endDate: text(raw.end_date),
     venue: text(raw.venue) || 'To be announced',
     location: text(raw.location),
     hostedBy: text(raw.hosted_by),
@@ -296,3 +298,39 @@ export function shortWhenWhere(edition, withYear = false) {
 
 /** Address for the announcement bar: a page of this site or a full web address */
 export const announcementHref = site.announcement.link ? link(site.announcement.link) : '';
+
+/* ---- Search engine labels (structured data) -----------------------------------
+   Hidden labels that tell Google what the site and each workshop are. A workshop
+   only gets one once its start_date and end_date are filled in. */
+export function siteLabel(siteUrl) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: site.name,
+    url: siteUrl,
+    logo: new URL(link('icon-192.png'), siteUrl).href,
+    description: site.description,
+    sameAs: [site.linkedin, site.youtube].filter(Boolean),
+  };
+}
+
+export function eventLabel(edition, pageUrl) {
+  if (!edition.startDate || !edition.endDate) return undefined;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: edition.name,
+    description: edition.summary || site.description,
+    startDate: edition.startDate,
+    endDate: edition.endDate,
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    eventStatus: 'https://schema.org/EventScheduled',
+    url: pageUrl,
+    location: {
+      '@type': 'Place',
+      name: edition.venue,
+      address: edition.location || site.city,
+    },
+    organizer: { '@type': 'Organization', name: site.name, url: new URL(link(), pageUrl).href },
+  };
+}

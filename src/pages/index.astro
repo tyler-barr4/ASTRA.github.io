@@ -12,12 +12,12 @@ import Page from '../layouts/Page.astro';
 import Plate from '../components/Plate.astro';
 import Icon from '../components/Icon.astro';
 import SponsorMark from '../components/SponsorMark.astro';
-import { site, upcoming, latestPast, hostNames, link } from '../lib/data.js';
+import { site, upcoming, latestPast, hostNames, link, siteLabel } from '../lib/data.js';
 
 // Colors of the four orbits, in the same order as site.themes
 const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
 ---
-<Page title={site.name} current="home">
+<Page title={site.name} current="home" labels={[siteLabel(Astro.site!.href)]}>
   <!-- 1. Hero -->
   <section class="hero">
     <div class="container hero-grid">

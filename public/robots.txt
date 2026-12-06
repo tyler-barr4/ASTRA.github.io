@@ -1,0 +1,5 @@
+# Search engines are welcome to read every page.
+User-agent: *
+Allow: /
+
+Sitemap: https://astraworkshop.org/sitemap-index.xml

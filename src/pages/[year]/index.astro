@@ -9,13 +9,13 @@
    ============================================================================= */
 import Page from '../../layouts/Page.astro';
 import Icon from '../../components/Icon.astro';
-import { site, upcoming, latestPast, link } from '../../lib/data.js';
+import { site, upcoming, latestPast, link, eventLabel } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return [{ params: { year: String(upcoming.year) } }];
 }
 ---
-<Page title={upcoming.name} description={`${upcoming.name}, the next ASTRA Workshop: status, call for abstracts, registration and key dates.`} current="edition" edition="overview">
+<Page title={upcoming.name} description={`${upcoming.name}, the next ASTRA Workshop: status, call for abstracts, registration and key dates.`} current="edition" edition="overview" labels={[eventLabel(upcoming, new URL(Astro.url.pathname, Astro.site).href)]}>
   <!-- 1. Intro -->
   <section class="section">
     <div class="container split-wide">

@@ -10,6 +10,7 @@
      edition      'overview' | 'abstracts' | 'register' adds the next-workshop banner
      archiveYear  the year, on a past-workshop archive page
      mainClass    extra class on <main>, e.g. "theme-archive"
+     labels       search engine labels for this page (see siteLabel and eventLabel in lib/data.js)
    ============================================================================= */
 import '../styles/astra.css';
 import Header from '../components/Header.astro';
@@ -24,8 +25,9 @@ interface Props {
   edition?: 'overview' | 'abstracts' | 'register';
   archiveYear?: number;
   mainClass?: string;
+  labels?: object[];
 }
-const { title, description = site.description, current, edition, archiveYear, mainClass } = Astro.props;
+const { title, description = site.description, current, edition, archiveYear, mainClass, labels = [] } = Astro.props;
 const fullTitle = title === site.name ? site.name : `${title} · ${site.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const shareImage = new URL(link('social-card.png'), Astro.site).href;
@@ -52,6 +54,9 @@ const shareImage = new URL(link('social-card.png'), Astro.site).href;
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={shareImage} />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Search engine labels -->
+    {labels.filter(Boolean).map((label) => <script type="application/ld+json" set:html={JSON.stringify(label)} />)}
 
     <!-- Fonts: Archivo (headings), Inter (text), IBM Plex Mono (dates and labels) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
