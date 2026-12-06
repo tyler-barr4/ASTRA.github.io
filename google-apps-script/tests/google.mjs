@@ -147,6 +147,9 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
       return out;
     }
     getValue() { return this.sheet.get(this.r, this.c); }
+    getDisplayValues() {
+      return this.getValues().map((line) => line.map((v) => (v === '' || v === null || v === undefined ? '' : typeof v === 'boolean' ? String(v).toUpperCase() : String(v))));
+    }
     setValues(values) {
       if (values.length !== this.nr || values.some((line) => line.length !== this.nc)) throw new Error('setValues size mismatch');
       values.forEach((line, i) => line.forEach((v, j) => this.sheet.set(this.r + i, this.c + j, v)));

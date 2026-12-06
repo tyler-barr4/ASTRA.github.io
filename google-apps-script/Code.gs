@@ -1176,6 +1176,8 @@ function buildProgramTab_(sheet) {
   });
   const rows = sheet.getMaxRows() - 1;
   sheet.getRange(2, 1, rows, PROGRAM_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
+  // Plain text, so Sheets keeps "9:00 AM" and "Thursday, October 7" as typed
+  sheet.getRange(2, 1, rows, PROGRAM_COLUMNS.length - 1).setNumberFormat('@');
   sheet.getRange(2, 4, rows, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(SESSION_KINDS, true).setAllowInvalid(true).build());
   sheet.getRange(1, PROGRAM_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
@@ -1238,7 +1240,8 @@ function programData_(ctx) {
 
   const last = sheet.getLastRow();
   const width = PROGRAM_COLUMNS.length;
-  const lines = last > 1 ? sheet.getRange(2, 1, last - 1, width).getValues() : [];
+  // As shown in the Sheet, so a time or date Sheets converted still reads "9:00 AM"
+  const lines = last > 1 ? sheet.getRange(2, 1, last - 1, width).getDisplayValues() : [];
   const checks = [];
   const dayAt = {};
   lines.forEach((line) => {
