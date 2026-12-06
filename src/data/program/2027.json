@@ -1,36 +1,7 @@
 {
   "year": 2027,
   "timezone": "All times Eastern",
-  "days": [
-    {
-      "title": "Day 1 · Test day",
-      "theme": "",
-      "sessions": [
-        {
-          "time": "9:00 AM",
-          "kind": "Talk",
-          "title": "TEST talk for the portal (system check, please ignore)",
-          "people": [
-            {
-              "name": "Test Presenter",
-              "org": "ASTRA system test",
-              "speaker": "test-presenter"
-            }
-          ]
-        }
-      ]
-    }
-  ],
-  "speakers": [
-    {
-      "id": "test-presenter",
-      "name": "Test Presenter",
-      "org": "ASTRA system test",
-      "role": "Talk",
-      "talk": "TEST talk for the portal (system check, please ignore)",
-      "bio": "Test Presenter is a placeholder speaker used to check the ASTRA speaker portal. This bio will be deleted.",
-      "photo": "test-presenter.jpg"
-    }
-  ],
+  "days": [],
+  "speakers": [],
   "posters": []
 }
