@@ -1,83 +1,83 @@
-# Saving Form Entries to a Google Sheet
+# ASTRA Workshop System (Google Apps Script)
 
-The website's Contact, Sponsorship and Abstracts forms can save every entry as
-a row in a Google Sheet. A small script attached to the sheet
-([Code.gs](Code.gs)) receives each entry from the website. Each form gets its
-own tab, with the time it arrived and the page it was sent from.
+One script, owned by the ASTRA Workshop Google account, runs the whole speaker
+workflow behind the website:
 
-Until this is set up, a completed form opens the visitor's email app with the
-message filled in and addressed to the organizers.
+1. **Abstracts** sent from the Call for Abstracts page become rows in that
+   year's Sheet (Participants tab). The author gets a "we received it" email
+   with a reference like `A-2027-001`, and the organizers get an alert.
+2. **Decisions**: an organizer checks the Role (Talk, Poster, Panelist or
+   Keynote) and ticks **Accept** or **Not accepted**. The email goes out about
+   10 minutes later, so a tick can be undone. Invited panelists and keynotes
+   are added by typing their name and email in a new row.
+3. **Speaker portal**: accepted people get a private link,
+   `https://astraworkshop.org/portal/#<code>`. They add a headshot (cropped to
+   a square), a bio, and slides or a poster as their role needs. Every file is
+   renamed, like `A-2027-001 Smith - Slides.pdf`, and saved in
+   `02 Speakers/<Talks|Posters|Panelists|Keynotes>/<ID Lastname>/`.
+4. **Registration**: paste the checkout export into the Registrations tab.
+   Anyone whose email appears there is marked Registered.
+5. **Complete**: once someone has everything in, their Status turns green,
+   the portal shows "You're all set" and they get an "All set" email.
 
-Setup takes about ten minutes and is done once.
+Contact and sponsorship messages from the website land in their own tabs of the
+same Sheet.
 
-## 1. Create the sheet
+The Sheet's **Start here** tab explains the day-to-day steps. Email wording is
+in the **Emails** tab and options (deadline, who must register, bio length,
+alert addresses) in **Settings**. No code changes are needed for those.
 
-1. Sign in to the Google account that should own the entries. A shared
-   organizer account is best, so the sheet doesn't depend on one person.
-2. Create a new Google Sheet and name it, for example, "ASTRA Workshop Form Entries".
+## Drive layout
 
-## 2. Add the script
+```
+ASTRA Workshop/
+  ASTRA Workshop 2026/            (earlier years, moved in by setUp)
+  ASTRA Workshop 2027/
+    ASTRA 2027 Workshop Sheet
+    01 Attendees/
+    02 Speakers/  Talks/  Posters/  Panelists/  Keynotes/
+    03 Sponsors/
+    04 Program/
+    05 Conference Photos/
+    06 Conference Recordings/
+```
 
-1. In the sheet, open **Extensions > Apps Script**.
-2. Delete the code in the editor and paste in everything from [Code.gs](Code.gs).
-3. Optional: to get an email for each new entry, put the addresses in the
-   `NOTIFY` line near the top:
-   ```js
-   const NOTIFY = ['adamsk31@my.erau.edu', 'barrt@my.erau.edu'];
-   ```
-4. Click the save icon.
+## Files
 
-## 3. Publish it as a web app
+- `Code.gs`: the script.
+- `appsscript.json`: its settings (time zone, permissions, web app access).
+- `tests/`: runs the whole flow on a computer against stand-ins for the Google
+  services (`npm test`). `tests/server.mjs` is a pretend web app for trying the
+  portal page locally.
 
-1. Click **Deploy > New deployment**.
-2. Click the gear icon next to **Select type** and choose **Web app**.
-3. Fill in:
-   - **Description:** ASTRA website forms
-   - **Execute as:** Me
-   - **Who has access:** Anyone
-4. Click **Deploy**.
-5. Google asks you to authorize the script. Choose your account. If you see
-   "Google hasn't verified this app", click **Advanced**, then
-   **Go to (the project name)**, then **Allow**. This screen appears for any
-   script you write yourself; the script only works with this one sheet (and
-   sends the optional email alerts).
-6. Copy the **Web app URL**. It ends in `/exec`.
+## First setup (once)
 
-"Anyone" means anyone can send an entry to the script, which is what lets the
-website's visitors submit forms. It does not give anyone access to the sheet.
+Signed in as the ASTRA Workshop account:
 
-## 4. Connect the website
+1. Go to [script.google.com](https://script.google.com) and create a new
+   project named **ASTRA Workshop System**.
+2. Paste `Code.gs` into the editor. In **Project Settings**, tick
+   **Show "appsscript.json" manifest file in editor**, then paste
+   `appsscript.json` into that file. Save.
+3. Choose **setUp** in the function list and click **Run**. Google asks for
+   permission: choose the ASTRA account, then **Advanced > Go to ASTRA Workshop
+   System (unsafe) > Allow**. ("Unsafe" only means Google has not reviewed a
+   script that one account wrote for itself.) This builds the folders and the
+   Sheet, and starts the 5-minute timer and the Sheet edit trigger.
+4. **Deploy > New deployment > Web app**, Execute as **Me**, Who has access
+   **Anyone**. Copy the web app address (it ends in `/exec`).
+5. Put that address in `src/data/site.yaml` under `forms: endpoint:` and push.
+   The website's forms and the portal then talk to the script.
 
-1. Open the URL from step 3 in a browser. It should say
-   "The ASTRA Workshop form inbox is running."
-2. In the website repository, edit `src/data/site.yaml` and paste the URL:
-   ```yaml
-   forms:
-     endpoint: https://script.google.com/macros/s/AKfy.../exec
-   ```
-3. Commit the change. After a minute or two, send a test message from the
-   website's Contact page and check that a "Contact" tab appears in the sheet
-   with your message.
+## Updating the script
 
-## Changing the script later
+Paste the new `Code.gs`, save, then **Deploy > Manage deployments**, click the
+pencil, set **Version** to **New version**, and **Deploy**. The web address
+stays the same. (A **New deployment** would make a new address, which would
+then have to go into `site.yaml`.)
 
-After editing the code, publish the change without changing the web address:
-**Deploy > Manage deployments**, click the pencil icon, set **Version** to
-**New version**, and click **Deploy**.
+## Limits worth knowing
 
-Choosing **New deployment** instead creates a new web address, which would
-then need to go into `site.yaml` again.
-
-## Good to know
-
-- The sheet contains names and email addresses. Share it only with the
-  organizers.
-- Columns are added by themselves when a form gains a new field. The script
-  matches each field to its column by the header names in row 1, so you can
-  reorder columns, but don't rename those header cells.
-- The site cannot read the script's reply (Google doesn't allow that between
-  websites), so it shows "sent" once the entry has left the visitor's browser.
-  If entries ever stop arriving, check **Executions** in the Apps Script editor
-  for errors.
-- Entries with the hidden spam-check field filled in are dropped, and text
-  starting with `=` is saved as plain text, never as a formula.
+- A free Google account sends about 100 emails a day. Emails that could not go
+  out are retried every few minutes, and the Missing column says why.
+- Uploads are capped at 100 MB per file (15 MB for photos).

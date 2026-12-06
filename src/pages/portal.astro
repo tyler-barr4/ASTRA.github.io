@@ -1,0 +1,164 @@
+---
+/* =============================================================================
+   SPEAKER PORTAL   (address: /portal/#<personal code>)
+   Accepted speakers, poster presenters, panelists and keynotes open this page
+   from the link in their acceptance email. It shows what the organizers still
+   need from them and lets them add it: a headshot, a short bio, slides or a
+   poster, and a link to register.
+
+   Nothing here is filled in at build time: src/scripts/portal.js asks the
+   ASTRA Workshop script (the forms endpoint in site.yaml) for the person's
+   details and sends what they add. The personal code stays after the # in the
+   address, so it never reaches this website's server or its statistics.
+   Kept out of search results and the sitemap.
+   ============================================================================= */
+import Page from '../layouts/Page.astro';
+import Icon from '../components/Icon.astro';
+import { site, upcoming, contacts } from '../lib/data.js';
+
+const steps = [
+  { key: 'headshot', title: 'Headshot', text: 'Any clear photo of you. It is cropped to a square for the program and the website.' },
+  { key: 'bio', title: 'Bio', text: 'A short paragraph about you, for the program and the website.' },
+  { key: 'slides', title: 'Slides', text: 'Your presentation file. You can replace it with a newer version at any time.' },
+  { key: 'poster', title: 'Poster', text: 'Your poster as a PDF. You can replace it with a newer version at any time.' },
+  { key: 'registration', title: 'Registration', text: 'Register for the workshop.' },
+];
+---
+<Page title="Speaker Portal" description={`Your personal portal for ${upcoming.name}.`} noindex>
+  <section class="section">
+    <div class="container container-narrow stack-lg portal" data-portal data-endpoint={site.formsEndpoint}>
+      <header class="stack" style="gap: 14px;">
+        <p class="label" data-kicker>{upcoming.name} · Speaker Portal</p>
+        <h1 class="display display-sm" tabindex="-1" data-heading>Speaker Portal</h1>
+        <p class="lede" data-intro>Loading your portal…</p>
+        <p class="portal-title" data-title hidden></p>
+      </header>
+
+      <!-- Announces saves and uploads to screen readers -->
+      <p class="visually-hidden" role="status" data-say></p>
+
+      <!-- A problem opening the portal -->
+      <div class="notice portal-problem" data-problem hidden>
+        <div class="notice-text">
+          <strong data-problem-title>We could not open your portal.</strong>
+          <span class="muted" data-problem-text></span>
+        </div>
+        <button class="btn btn-outline btn-sm" type="button" data-retry hidden>Try Again</button>
+      </div>
+
+      <div class="stack-lg" data-ready hidden>
+        <!-- Progress, or the green "all set" box -->
+        <div class="portal-summary" data-summary>
+          <div class="stack" style="gap: 8px;">
+            <p class="h3" data-count></p>
+            <p class="muted" data-left></p>
+          </div>
+          <span class="status" data-summary-status>In progress</span>
+        </div>
+        <div class="success portal-done" data-done hidden>
+          <span class="check"><Icon name="check" /></span>
+          <h2 class="h2" tabindex="-1" data-done-heading>You’re all set.</h2>
+          <p class="body">We have everything we need from you. Thank you! You can still come back to this page to replace a file or update your bio.</p>
+        </div>
+
+        <ol class="portal-steps">
+          {steps.map((step) => (
+            <li class="portal-step" data-step={step.key} hidden>
+              <div class="step-head">
+                <span class="step-num mono" data-num></span>
+                <h2 class="h3" id={`step-${step.key}`} tabindex="-1">{step.title}</h2>
+                <span class="status" data-state>To do</span>
+              </div>
+              <p class="muted step-text" data-text>{step.text}</p>
+
+              {step.key === 'headshot' && (
+                <div class="photo-row">
+                  <div class="photo-frame">
+                    <img data-photo alt="" width="160" height="160" hidden />
+                    <span class="photo-empty" data-photo-empty>No photo yet</span>
+                  </div>
+                  <div class="file-box" data-file-box data-kind="headshot">
+                    <p class="file-saved" data-saved></p>
+                    <div class="cluster">
+                      <label class="btn btn-outline btn-sm file-pick">
+                        <span data-pick-text>Choose a Photo</span>
+                        <input type="file" accept="image/*" data-input aria-describedby="headshot-help" />
+                      </label>
+                      <button class="btn btn-primary btn-sm" type="button" data-send hidden>Save Photo</button>
+                    </div>
+                    <p class="hint" id="headshot-help">JPG, PNG or any photo from your phone, up to 15 MB. You will see the square crop before saving.</p>
+                    <div class="upload-progress" data-progress hidden>
+                      <progress max="100" value="0" aria-labelledby="headshot-progress-label"></progress>
+                      <span class="small muted" id="headshot-progress-label" data-progress-text>Uploading…</span>
+                    </div>
+                    <p class="file-error" role="alert" data-error></p>
+                  </div>
+                </div>
+              )}
+
+              {step.key === 'bio' && (
+                <form class="form" data-bio novalidate>
+                  <div class="field">
+                    <label for="bio-text">Your bio</label>
+                    <textarea class="input" id="bio-text" name="bio" rows="7" aria-describedby="bio-count"></textarea>
+                    <p class="hint" id="bio-count" data-count-words></p>
+                  </div>
+                  <label class="consent">
+                    <input type="checkbox" name="consent" />
+                    <span>Show my name, photo and bio on the ASTRA website and in the program.</span>
+                  </label>
+                  <div class="cluster">
+                    <button class="btn btn-primary btn-sm" type="submit">Save Bio</button>
+                    <span class="small muted" data-bio-saved></span>
+                  </div>
+                  <p class="file-error" role="alert" data-error></p>
+                </form>
+              )}
+
+              {(step.key === 'slides' || step.key === 'poster') && (
+                <div class="file-box" data-file-box data-kind={step.key}>
+                  <p class="file-saved" data-saved></p>
+                  <div class="cluster">
+                    <label class="btn btn-outline btn-sm file-pick">
+                      <span data-pick-text>Choose a File</span>
+                      <input type="file" data-input aria-describedby={`${step.key}-help`} />
+                    </label>
+                    <button class="btn btn-primary btn-sm" type="button" data-send hidden>Upload</button>
+                  </div>
+                  <p class="hint" id={`${step.key}-help`} data-help></p>
+                  <div class="upload-progress" data-progress hidden>
+                    <progress max="100" value="0" aria-labelledby={`${step.key}-progress-label`}></progress>
+                    <span class="small muted" id={`${step.key}-progress-label`} data-progress-text>Uploading…</span>
+                  </div>
+                  <p class="file-error" role="alert" data-error></p>
+                </div>
+              )}
+
+              {step.key === 'registration' && (
+                <div class="cluster">
+                  <a class="btn btn-navy btn-sm" data-register href={upcoming.urls.registration}>Register for {upcoming.name} <Icon name="arrow" class="arr" /></a>
+                  <span class="small muted" data-reg-note>Registrations are checked regularly, so it can take a little while to show here.</span>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+
+        <p class="small muted portal-help">
+          Questions? Reply to any email from the organizers, or write to {contacts.map((person, index) => (
+            <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></>
+          ))}.
+          This page is private to you, so please don’t share its address.
+        </p>
+      </div>
+
+      <noscript>
+        <div class="notice"><div class="notice-text"><strong>This page needs JavaScript.</strong><span class="muted">Turn on JavaScript in your browser to use the speaker portal.</span></div></div>
+      </noscript>
+    </div>
+  </section>
+</Page>
+
+<script>
+  import '../scripts/portal.js';
+</script>

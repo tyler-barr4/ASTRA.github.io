@@ -15,6 +15,6 @@ export default defineConfig({
   // Page addresses end in a slash: /about/, /2027/registration/
   trailingSlash: 'always',
   // Builds sitemap-index.xml, the list of pages search engines read.
-  // The 404 page is left out.
-  integrations: [sitemap({ filter: (page) => !page.includes('/404') })],
+  // The 404 page and the private speaker portal are left out.
+  integrations: [sitemap({ filter: (page) => !page.includes('/404') && !page.includes('/portal/') })],
 });

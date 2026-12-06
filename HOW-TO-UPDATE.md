@@ -24,7 +24,7 @@ new year.
 8. [Organizers, hosts and topics](#8-organizers-hosts-and-topics)
 9. [Photos, headshots, recordings and sponsor logos](#9-photos-headshots-recordings-and-sponsor-logos)
 10. [Start a new workshop year](#10-start-a-new-workshop-year)
-11. [Connect the forms to a Google Sheet](#11-connect-the-forms-to-a-google-sheet)
+11. [Connect the forms and the speaker portal to Google](#11-connect-the-forms-and-the-speaker-portal-to-google)
 12. [Use a custom domain](#12-use-a-custom-domain)
 13. [If something goes wrong](#13-if-something-goes-wrong)
 
@@ -108,9 +108,9 @@ as long as each has a `milestone` and a `date`.
 
 ## 5. Open the call for abstracts
 
-Connect the forms to a Google Sheet first (section 11), so submissions are
-saved in one place. Without it, each submission opens the author's email app
-and is sent to the organizers by email.
+Connect the forms to Google first (section 11), so each abstract lands in
+that year's Sheet and its author gets a confirmation email. Without it, each
+submission opens the author's email app and is sent to the organizers by email.
 
 Then in `src/data/editions/2027.yaml`:
 
@@ -326,12 +326,15 @@ If you commit these steps one at a time, the build in between will fail
 because two years (or none) are "upcoming". That's fine: the live site keeps
 its last good version until the last step is committed.
 
-## 11. Connect the forms to a Google Sheet
+## 11. Connect the forms and the speaker portal to Google
 
-The Contact, Sponsorship and Abstracts forms can save every entry as a row in
-a Google Sheet. Setup takes about ten minutes and is described in
-[google-apps-script/README.md](google-apps-script/README.md). At the end you
-paste one web address into `src/data/site.yaml`:
+The Contact, Sponsorship and Abstracts forms, and the private speaker portal
+(`/portal/`), work through one script on the ASTRA Workshop Google account. It
+saves entries in that year's Google Sheet, sends the acceptance emails, files
+speakers' uploads in Drive and tracks who is complete.
+[google-apps-script/README.md](google-apps-script/README.md) explains how it
+works and how it is set up. At the end you paste one web address into
+`src/data/site.yaml`:
 
 ```yaml
 forms:
@@ -339,7 +342,11 @@ forms:
 ```
 
 While `endpoint` is empty, a completed form opens the visitor's email app,
-with the message filled in and addressed to the organizers.
+with the message filled in and addressed to the organizers, and the portal
+says it is not open yet.
+
+Day-to-day work (accepting abstracts, adding invited speakers, checking who is
+missing what) happens in the Sheet; its Start here tab walks through it.
 
 ## 12. Use a custom domain
 

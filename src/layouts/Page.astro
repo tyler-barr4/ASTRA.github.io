@@ -11,6 +11,7 @@
      archiveYear  the year, on a past-workshop archive page
      mainClass    extra class on <main>, e.g. "theme-archive"
      labels       search engine labels for this page (see siteLabel and eventLabel in lib/data.js)
+     noindex      true keeps the page out of search results (the private speaker portal)
    ============================================================================= */
 import '../styles/astra.css';
 import Header from '../components/Header.astro';
@@ -26,8 +27,9 @@ interface Props {
   archiveYear?: number;
   mainClass?: string;
   labels?: object[];
+  noindex?: boolean;
 }
-const { title, description = site.description, current, edition, archiveYear, mainClass, labels = [] } = Astro.props;
+const { title, description = site.description, current, edition, archiveYear, mainClass, labels = [], noindex = false } = Astro.props;
 const fullTitle = title === site.name ? site.name : `${title} · ${site.name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const shareImage = new URL(link('social-card.png'), Astro.site).href;
@@ -40,6 +42,7 @@ const shareImage = new URL(link('social-card.png'), Astro.site).href;
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#0A1B45" />
 
     <link rel="icon" type="image/png" sizes="32x32" href={link('favicon-32.png')} />

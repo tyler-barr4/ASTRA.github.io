@@ -1,0 +1,405 @@
+// Runs the submission system end to end against the stand-in services in google.mjs.
+//   node --test google-apps-script/tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeGoogle } from './google.mjs';
+
+function ready() {
+  const g = makeGoogle();
+  // An older year folder, made by hand before the system existed
+  const old = g.root.createFolder('Astra Workshop 2026');
+  old.createFolder('02 Speakers');
+  g.call('setUp');
+  return g;
+}
+
+const abstract = (extra = {}) => ({
+  form: 'Abstracts',
+  page: 'https://astraworkshop.org/2027/call-for-abstracts/',
+  website: '',
+  format: 'Talk',
+  name: 'Ada María Lovelace-Byron',
+  email: 'Ada@Example.org',
+  affiliation: 'Analytical Engines Lab',
+  career_stage: 'Graduate student',
+  topic: 'Robotics',
+  title: 'Autonomous rovers',
+  abstract: 'We study rovers.',
+  coauthors: 'C. Babbage',
+  ...extra,
+});
+
+const tokenOf = (g, row) => g.people()[row - 2].Token;
+
+function upload(g, token, kind, fileName, bytes) {
+  const started = g.post({ action: 'start', t: token, kind, fileName, size: bytes.length });
+  assert.equal(started.ok, true, JSON.stringify(started));
+  let last;
+  for (let offset = 0; offset < bytes.length; offset += started.chunkBytes) {
+    const piece = bytes.subarray(offset, offset + started.chunkBytes);
+    last = g.post({ action: 'chunk', t: token, uploadId: started.uploadId, offset, data: Buffer.from(piece).toString('base64') });
+    assert.equal(last.ok, true, JSON.stringify(last));
+  }
+  return last;
+}
+
+test('setUp builds the Drive folders, the Sheet and the triggers', () => {
+  const g = ready();
+  const series = g.root.folders().find((f) => f.name === 'ASTRA Workshop');
+  assert.ok(series, 'series folder');
+  const years = series.folders().map((f) => f.name).sort();
+  assert.deepEqual(years, ['ASTRA Workshop 2026', 'ASTRA Workshop 2027']);
+  const y2027 = series.folders().find((f) => f.name === 'ASTRA Workshop 2027');
+  assert.deepEqual(y2027.folders().map((f) => f.name).sort(), ['01 Attendees', '02 Speakers', '03 Sponsors', '04 Program', '05 Conference Photos', '06 Conference Recordings']);
+  const speakers = y2027.folders().find((f) => f.name === '02 Speakers');
+  assert.deepEqual(speakers.folders().map((f) => f.name).sort(), ['Keynotes', 'Panelists', 'Posters', 'Talks']);
+  assert.equal(y2027.files()[0].name, 'ASTRA 2027 Workshop Sheet');
+  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Registrations', 'Emails', 'Settings']);
+  assert.equal(g.tab('Participants').cells[0][0], 'ID');
+  assert.equal(g.tab('Emails').cells.length >= 7, true);
+  assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
+
+  // Running it again adds nothing
+  g.call('setUp');
+  assert.equal(series.folders().length, 2);
+  assert.equal(g.triggers.length, 2);
+});
+
+test('an abstract becomes a row, with a receipt email and an alert', () => {
+  const g = ready();
+  const reply = g.form(abstract());
+  assert.deepEqual(reply, { ok: true, id: 'A-2027-001' });
+  const [row] = g.people();
+  assert.equal(row.ID, 'A-2027-001');
+  assert.equal(row.Email, 'ada@example.org');
+  assert.equal(row.Role, 'Talk');
+  assert.equal(row['Asked for'], 'Talk');
+  assert.equal(row.Status, 'Submitted');
+  assert.equal(row.Accept, false);
+  assert.equal(g.cellOf(2, 'Accept').checkbox, true);
+  assert.equal(g.mail.length, 2);
+  assert.equal(g.mail[0].to, 'ada@example.org');
+  assert.match(g.mail[0].subject, /received your abstract for ASTRA 2027/);
+  assert.match(g.mail[0].body, /Hi Ada,/);
+  assert.match(g.mail[0].body, /Reference: A-2027-001/);
+  assert.equal(g.mail[0].replyTo, 'info@astraworkshop.org');
+  assert.equal(g.mail[1].to, 'info@astraworkshop.org');
+  assert.equal(g.mail[1].replyTo, 'ada@example.org');
+
+  // A double click sends the same abstract again: kept once
+  assert.deepEqual(g.form(abstract()), { ok: true, id: 'A-2027-001' });
+  assert.equal(g.people().length, 1);
+  // A second abstract gets the next number
+  assert.equal(g.form(abstract({ title: 'Second idea', format: 'Poster' })).id, 'A-2027-002');
+  assert.equal(g.people()[1].Role, 'Poster');
+});
+
+test('spam and formula-looking text', () => {
+  const g = ready();
+  g.form(abstract({ website: 'http://spam' }));
+  assert.equal(g.people().length, 0);
+  g.form(abstract({ title: '=HYPERLINK("x")' }));
+  assert.equal(g.people()[0].Title, '=HYPERLINK("x")'); // stored as text (the leading quote is hidden by Sheets)
+});
+
+test('accepting waits 10 minutes, can be undone, then emails the portal link', () => {
+  const g = ready();
+  g.form(abstract());
+  g.mail.length = 0;
+
+  g.edit('Participants', 2, 'Accept', true);
+  let row = g.people()[0];
+  assert.match(row.Missing, /Acceptance email goes out after 10:10 AM\. Untick Accept before then to cancel\./);
+  assert.equal(row.Status, 'Submitted');
+
+  // Untick within the wait: nothing is sent
+  g.advance(4);
+  g.edit('Participants', 2, 'Accept', false);
+  assert.equal(g.people()[0].Missing, '');
+  g.advance(20);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 0);
+
+  // Tick again: the wait starts over
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(9);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 0);
+  g.advance(2);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  const email = g.mail[0];
+  assert.equal(email.subject, 'Your abstract was accepted to ASTRA 2027');
+  assert.match(email.body, /would like you to give a talk at ASTRA 2027/);
+  assert.match(email.body, /• A headshot/);
+  assert.match(email.body, /• A short bio \(up to 200 words\)/);
+  assert.match(email.body, /• Your slides/);
+  assert.match(email.body, /• Register for the workshop: https:\/\/astraworkshop\.org\/2027\/registration\//);
+  assert.match(email.body, /as soon as you can/);
+  row = g.people()[0];
+  assert.match(email.body, new RegExp('https://astraworkshop.org/portal/#' + row.Token));
+  assert.match(email.htmlBody, /<a href="https:\/\/astraworkshop\.org\/portal\/#/);
+  assert.equal(row.Status, 'Accepted');
+  assert.equal(row.Missing, 'Headshot, Bio, Slides, Registration');
+  assert.equal(row.Decision, 'Accepted');
+  assert.equal(row['Portal link'], 'https://astraworkshop.org/portal/#' + row.Token);
+  assert.equal(row.Folder, 'A-2027-001 LovelaceByron'.replace('LovelaceByron', 'Lovelace-Byron'));
+  const folder = g.DriveApp.getFolderById(row['Folder ID']);
+  assert.match(folder.path(), /ASTRA Workshop\/ASTRA Workshop 2027\/02 Speakers\/Talks\/A-2027-001 Lovelace-Byron$/);
+
+  // Later runs send nothing more
+  g.advance(30);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+});
+
+test('problems with the ticks show in Missing', () => {
+  const g = ready();
+  g.form(abstract());
+  g.edit('Participants', 2, 'Role', '');
+  g.edit('Participants', 2, 'Accept', true);
+  assert.match(g.people()[0].Missing, /^Pick a Role/);
+  g.edit('Participants', 2, 'Not accepted', true);
+  assert.equal(g.people()[0].Missing, 'Tick Accept or Not accepted, not both.');
+  g.advance(30);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 2); // only the receipt and the alert
+});
+
+test('not accepted', () => {
+  const g = ready();
+  g.form(abstract());
+  g.mail.length = 0;
+  g.edit('Participants', 2, 'Not accepted', true);
+  assert.match(g.people()[0].Missing, /"Not accepted" email goes out after/);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  assert.equal(g.mail[0].subject, 'Your abstract for ASTRA 2027');
+  assert.match(g.mail[0].body, /not able to include it/);
+  const row = g.people()[0];
+  assert.equal(row.Status, 'Not accepted');
+  assert.equal(row.Token, '');
+  assert.equal(g.portal('a'.repeat(32)).ok, false);
+});
+
+test('portal: talk speaker uploads everything, registers and gets one All set email', () => {
+  const g = ready();
+  g.form(abstract());
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  g.mail.length = 0;
+  const token = tokenOf(g, 2);
+
+  let view = g.portal(token);
+  assert.equal(view.ok, true);
+  assert.equal(view.firstName, 'Ada');
+  assert.equal(view.role, 'Talk');
+  assert.deepEqual(view.items.map((i) => [i.key, i.required, i.done]), [['headshot', true, false], ['bio', true, false], ['slides', true, false]]);
+  assert.deepEqual(view.registration, { required: true, done: false, url: 'https://astraworkshop.org/2027/registration/' });
+  assert.equal(view.complete, false);
+
+  // Bio: too long, then fine
+  const long = g.post({ action: 'bio', t: token, bio: 'word '.repeat(201), consent: true });
+  assert.equal(long.ok, false);
+  assert.match(long.error, /201 words/);
+  view = g.post({ action: 'bio', t: token, bio: 'Ada builds rovers.', consent: true });
+  assert.equal(view.ok, true);
+  assert.equal(view.bio, 'Ada builds rovers.');
+  assert.equal(view.consent, true);
+  let row = g.people()[0];
+  assert.equal(row.Bio, 'Ada builds rovers.');
+  assert.equal(row['On website'], 'Yes');
+  const folder = g.DriveApp.getFolderById(row['Folder ID']);
+  assert.equal(folder.files().find((f) => f.name === 'A-2027-001 Lovelace-Byron - Bio.txt').content, 'Ada builds rovers.');
+
+  // Headshot: one piece
+  view = upload(g, token, 'headshot', 'me.jpeg', Buffer.alloc(300 * 1024, 7));
+  assert.equal(view.done, true);
+  assert.equal(view.items[0].done, true);
+  assert.equal(view.items[0].file, 'A-2027-001 Lovelace-Byron - Headshot.jpg');
+  assert.ok(view.photo.startsWith('data:image/png;base64,'));
+
+  // Slides: three pieces (9 MB), then replaced by a PDF
+  const big = Buffer.alloc(9 * 1024 * 1024, 1);
+  view = upload(g, token, 'slides', 'Talk final v3.pptx', big);
+  assert.equal(view.items[2].file, 'A-2027-001 Lovelace-Byron - Slides.pptx');
+  const slides = folder.files().find((f) => f.name.endsWith('Slides.pptx'));
+  assert.equal(slides.content.length, big.length);
+  view = upload(g, token, 'slides', 'talk.pdf', Buffer.alloc(1000, 2));
+  assert.equal(view.items[2].file, 'A-2027-001 Lovelace-Byron - Slides.pdf');
+  assert.deepEqual(folder.files().map((f) => f.name).sort(), [
+    'A-2027-001 Lovelace-Byron - Bio.txt',
+    'A-2027-001 Lovelace-Byron - Headshot.jpg',
+    'A-2027-001 Lovelace-Byron - Slides.pdf',
+  ]);
+  row = g.people()[0];
+  assert.equal(row.Status, 'Accepted');
+  assert.equal(row.Missing, 'Registration');
+  assert.match(g.cellOf(2, 'Slides').link, /drive\.google\.com\/file\/d\//);
+  assert.equal(g.mail.length, 0);
+
+  // Registration export pasted by an organizer (different case, extra columns)
+  const reg = g.tab('Registrations');
+  reg.set(3, 1, 'Order'); reg.set(3, 2, 'Buyer email');
+  reg.set(4, 1, '1001'); reg.set(4, 2, 'ADA@example.org ');
+  g.call('runChecks');
+  row = g.people()[0];
+  assert.equal(row.Registered, true);
+  assert.equal(row.Status, 'Complete');
+  assert.equal(row.Missing, '');
+  assert.equal(g.mail.length, 1);
+  assert.equal(g.mail[0].subject, 'You are all set for ASTRA 2027');
+  assert.equal(g.portal(token).complete, true);
+
+  g.advance(10);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1, 'All set is sent once');
+});
+
+test('uploads are checked', () => {
+  const g = ready();
+  g.form(abstract({ format: 'Poster' }));
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  const token = tokenOf(g, 2);
+  assert.match(g.post({ action: 'start', t: token, kind: 'slides', fileName: 'a.pptx', size: 10 }).error, /not part of your role/);
+  assert.match(g.post({ action: 'start', t: token, kind: 'poster', fileName: 'a.pptx', size: 10 }).error, /PDF/);
+  assert.match(g.post({ action: 'start', t: token, kind: 'poster', fileName: 'a.pdf', size: 101 * 1024 * 1024 }).error, /larger than 100 MB/);
+  assert.match(g.post({ action: 'start', t: 'nope', kind: 'poster', fileName: 'a.pdf', size: 10 }).error, /not complete/);
+  assert.match(g.post({ action: 'chunk', t: token, uploadId: 'x', offset: 0, data: 'AA==' }).error, /expired/);
+  const view = upload(g, token, 'poster', 'poster.PDF', Buffer.alloc(5000, 3));
+  assert.equal(view.items.find((i) => i.key === 'poster').file, 'A-2027-001 Lovelace-Byron - Poster.pdf');
+});
+
+test('an invited panelist added by hand', () => {
+  const g = ready();
+  g.form(abstract());
+  g.mail.length = 0;
+  g.edit('Participants', 3, 'Name', 'Grace Hopper');
+  let row = g.people()[1];
+  assert.equal(row.ID, 'I-2027-002');
+  assert.equal(g.cellOf(3, 'Accept').checkbox, true);
+  g.edit('Participants', 3, 'Email', 'grace@navy.example');
+  g.edit('Participants', 3, 'Role', 'Panelist');
+  g.edit('Participants', 3, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  assert.equal(g.mail[0].subject, 'Welcome to ASTRA 2027');
+  assert.match(g.mail[0].body, /agreeing to join a panel/);
+  assert.doesNotMatch(g.mail[0].body, /Register/); // panelists need no registration by default
+  const token = tokenOf(g, 3);
+  const view = g.portal(token);
+  assert.deepEqual(view.items.map((i) => i.key), ['headshot', 'bio']);
+  assert.equal(view.registration.required, false);
+  g.post({ action: 'bio', t: token, bio: 'Grace wrote compilers.', consent: false });
+  upload(g, token, 'headshot', 'grace.jpg', Buffer.alloc(2000, 1));
+  row = g.people()[1];
+  assert.equal(row.Status, 'Complete');
+  assert.equal(row['On website'], 'No');
+  assert.equal(g.mail.at(-1).subject, 'You are all set for ASTRA 2027');
+  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Panelists\/I-2027-002 Hopper$/);
+});
+
+test('a keynote may add slides; a role change moves the folder', () => {
+  const g = ready();
+  g.form(abstract({ format: 'Poster' }));
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  const token = tokenOf(g, 2);
+  g.edit('Participants', 2, 'Role', 'Keynote');
+  const row = g.people()[0];
+  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Keynotes\/A-2027-001/);
+  const view = g.portal(token);
+  assert.deepEqual(view.items.map((i) => [i.key, i.required]), [['headshot', true], ['bio', true], ['slides', false]]);
+  assert.equal(row.Missing, 'Headshot, Bio');
+});
+
+test('reminders from the Start here tab', () => {
+  const g = ready();
+  g.form(abstract());
+  g.form(abstract({ name: 'B Person', email: 'b@example.org', title: 'Other' }));
+  g.edit('Participants', 2, 'Accept', true);
+  g.edit('Participants', 3, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  g.mail.length = 0;
+  const start = g.tab('Start here');
+  const rowOf = (label) => start.cells.findIndex((line) => line[0] === label) + 1;
+  g.edit('Start here', rowOf('Send reminders now'), 2, true);
+  assert.equal(g.mail.length, 2);
+  assert.equal(g.mail[0].subject, 'A few things left for ASTRA 2027');
+  assert.match(g.mail[0].body, /• Your slides/);
+  assert.match(start.get(rowOf('Send reminders now'), 4), /^Sent 2 reminders at/);
+  assert.equal(start.get(rowOf('Send reminders now'), 2), false);
+  // Ticking again the same day sends nothing new
+  g.edit('Start here', rowOf('Send reminders now'), 2, true);
+  assert.equal(g.mail.length, 2);
+  g.edit('Start here', rowOf('Check everything now'), 2, true);
+  assert.match(start.get(rowOf('Check everything now'), 4), /^Done at/);
+});
+
+test('edited email wording and settings are used', () => {
+  const g = ready();
+  const emails = g.tab('Emails');
+  const line = emails.cells.findIndex((l) => l[0] === 'Accepted') + 1;
+  emails.set(line, 2, 'Welcome aboard, {first name}!');
+  const settings = g.tab('Settings');
+  const deadline = settings.cells.findIndex((l) => l[0] === 'Upload deadline') + 1;
+  settings.set(deadline, 2, 'September 15, 2027');
+  const talkReg = settings.cells.findIndex((l) => l[0] === 'Talk speakers must register') + 1;
+  settings.set(talkReg, 2, false);
+  g.form(abstract());
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  const email = g.mail.at(-1);
+  assert.equal(email.subject, 'Welcome aboard, Ada!');
+  assert.match(email.body, /by September 15, 2027/);
+  assert.doesNotMatch(email.body, /Register/);
+  assert.equal(g.people()[0].Missing, 'Headshot, Bio, Slides');
+});
+
+test('a failed email is retried and explained', () => {
+  const g = ready();
+  g.form(abstract());
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.MailApp.fail = 'Service invoked too many times';
+  g.call('runChecks');
+  assert.match(g.people()[0].Missing, /Email not sent yet \(Service invoked too many times\)/);
+  assert.equal(g.people()[0].Status, 'Submitted');
+  g.MailApp.fail = '';
+  g.advance(5);
+  g.call('runChecks');
+  assert.equal(g.people()[0].Status, 'Accepted');
+});
+
+test('contact and sponsorship messages get their own tabs', () => {
+  const g = ready();
+  g.form({ form: 'Contact', page: 'x', website: '', name: 'Sam', email: 'sam@example.org', topic: 'General question', message: 'Hello' });
+  g.form({ form: 'Sponsorship', page: 'x', website: '', organization: 'Orbital Co', name: 'Lee', email: 'lee@example.org', message: 'Interested' });
+  assert.deepEqual(g.tab('Contact').cells[0], ['Received', 'name', 'email', 'topic', 'message', 'page']);
+  assert.equal(g.tab('Contact').cells[1][4], 'Hello');
+  assert.equal(g.tab('Sponsorship').cells[1][1], 'Orbital Co');
+  assert.equal(g.mail.at(-1).subject, 'New sponsorship inquiry from Lee');
+  assert.equal(g.mail.at(-1).replyTo, 'lee@example.org');
+  assert.equal(g.form({ form: 'Other' }).ok, false);
+});
+
+test('small helpers', () => {
+  const g = ready();
+  assert.equal(g.get("lastName_('  José  Núñez ')"), 'Nunez');
+  assert.equal(g.get("lastName_('')"), 'Speaker');
+  assert.equal(g.get("firstName_('')"), 'there');
+  assert.equal(g.get("extension_('Final.Slides.PPTX')"), 'pptx');
+  assert.equal(g.get("extension_('photo.jpeg')"), 'jpg');
+  assert.equal(g.get("nextId_(['A-2027-009', 'I-2027-010', 'A-2026-050', ''], 'A', 2027)"), 'A-2027-011');
+  assert.equal(g.get("fill_('Hi {First Name}, {unknown}', { 'first name': 'Ada' })"), 'Hi Ada, {unknown}');
+  assert.equal(g.get("wordCount_(' one two\\nthree ')"), 3);
+  assert.match(g.get("emailHtml_('a <b>\\n\\nhttps://x.org/p#t')"), /&lt;b&gt;<\/p><p style="margin:0 0 14px"><a href="https:\/\/x.org\/p#t"/);
+});

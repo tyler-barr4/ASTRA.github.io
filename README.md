@@ -37,7 +37,7 @@ src/pages/                  one file per page
 src/components/             header, footer, forms and other shared pieces
 src/styles/astra.css        all of the styling
 src/scripts/                menus, tabs, form checks, orbit animation
-google-apps-script/         optional script that saves form entries to a Google Sheet
+google-apps-script/         Google script behind the forms and the speaker portal
 .github/workflows/          builds and publishes the site on every push to main
 ```
 
@@ -69,7 +69,8 @@ server: the build turns the data files into plain HTML pages.
 ## Forms
 
 The Contact, Sponsorship and Abstracts forms check their fields on the page.
-Until a Google Sheet is connected, a completed form opens the visitor's email
-app with the message filled in and addressed to the organizers. To save
-entries to a Google Sheet instead, follow
+Until the Google script is connected, a completed form opens the visitor's
+email app with the message filled in and addressed to the organizers. Once it
+is connected, entries go to that year's Google Sheet, and accepted speakers get
+a private portal (`/portal/`) for their headshot, bio and files. See
 [google-apps-script/README.md](google-apps-script/README.md).

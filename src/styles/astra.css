@@ -779,6 +779,57 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
 .hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
 .form .btn[aria-disabled="true"] { opacity: .7; cursor: progress; }
 
+/* 12b Speaker portal ------------------------------------------------------ */
+.portal [hidden] { display: none !important; }
+.portal-title { font-family: var(--font-display); font-weight: 600; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.35; color: var(--ink-c); max-width: 60ch; }
+.portal-problem { border-color: var(--rule-strong); }
+.portal-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 22px 26px; background: var(--mist); border-top: 3px solid var(--navy-900); }
+.portal-summary[hidden], .portal-done[hidden] { display: none; }
+.portal-steps { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.portal-step { display: flex; flex-direction: column; gap: 14px; padding-block: 28px; border-bottom: 1px solid var(--line); }
+.portal-step[hidden] { display: none; }
+.step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.step-head .h3 { margin-right: auto; }
+.step-head .h3:focus { outline: none; }
+.step-head .h3:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.step-num { color: var(--label-c); }
+.step-text { max-width: 62ch; }
+.status-optional { background: var(--mist); border-color: var(--rule); color: var(--muted); }
+.photo-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 28px; }
+.photo-frame { flex: none; width: 160px; height: 160px; display: grid; place-items: center; background: var(--sky); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+.photo-frame img[hidden] { display: none; }
+.photo-empty { padding: 12px; text-align: center; font-size: 14px; color: var(--muted); }
+.photo-empty[hidden] { display: none; }
+.file-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.photo-row .file-box { flex: 1 1 280px; }
+.file-saved { font-weight: 500; color: var(--text-c); overflow-wrap: anywhere; }
+.file-saved.is-saved { color: var(--ok); }
+.file-saved.is-saved::before { content: "✓ "; font-weight: 700; }
+.file-error { font-weight: 600; color: var(--error); }
+.file-error:empty { display: none; }
+/* The real file input sits inside the button-styled label, invisible but focusable */
+.file-pick { position: relative; }
+.file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.file-pick:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.btn[data-send][hidden] { display: none; }
+.btn[aria-disabled="true"] { opacity: .7; cursor: progress; }
+.upload-progress { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+.upload-progress[hidden] { display: none; }
+.upload-progress progress {
+  appearance: none; border: 0 solid; overflow: clip;
+  width: 100%; height: 10px; border-radius: 1e5px;
+  background: var(--sky); box-shadow: inset 0 1px 2px rgb(0 0 0 / .1);
+}
+.upload-progress progress::-webkit-progress-bar { background: transparent; }
+.upload-progress progress::-webkit-progress-value { background: var(--navy-900); border-radius: 1e5px; transition: inline-size .3s; }
+.upload-progress progress::-moz-progress-bar { background: var(--navy-900); border-radius: 1e5px; transition: inline-size .3s; }
+.consent { display: flex; align-items: flex-start; gap: 12px; max-width: 62ch; cursor: pointer; }
+.consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--navy-900); }
+.hint.is-over { color: var(--error); font-weight: 600; }
+.portal-help { max-width: 68ch; }
+.portal [data-register][hidden] { display: none; }
+
 /* 13 Archive theme -------------------------------------------------------- */
 /* .theme-current switches back to the normal palette inside an archive area. */
 .theme-current {
