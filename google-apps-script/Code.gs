@@ -97,7 +97,7 @@ const MIME = {
 const COLUMNS = [
   ['id', 'ID', 'sub', 100, 'Set automatically. A = sent an abstract, I = added by the organizers.'],
   ['submitted', 'Submitted', 'sub', 105, ''],
-  ['name', 'Name', 'sub', 170, 'To add an invited panelist or keynote, type their name and email in a new row.'],
+  ['name', 'Name', 'sub', 170, 'To invite a speaker, panelist or keynote, type their name and email in a new row, pick the Role and tick Invite.'],
   ['email', 'Email', 'sub', 210, ''],
   ['affiliation', 'Affiliation', 'sub', 180, ''],
   ['stage', 'Career stage', 'sub', 120, ''],
@@ -107,11 +107,13 @@ const COLUMNS = [
   ['abstract', 'Abstract', 'sub', 300, ''],
   ['coauthors', 'Co-authors', 'sub', 200, ''],
   ['role', 'Role', 'decide', 105, 'Talk, Poster, Panelist or Keynote. Starts as what they asked for; change it if needed.'],
-  ['accept', 'Accept', 'decide', 75, 'Tick to accept. The email goes out about 10 minutes later. Untick before then to cancel.'],
-  ['reject', 'Not accepted', 'decide', 100, 'Tick to decline. The email goes out about 10 minutes later. Untick before then to cancel.'],
-  ['notes', 'Notes', 'decide', 220, 'For organizers only. Never emailed.'],
-  ['status', 'Status', 'progress', 110, 'Submitted, Accepted, Complete or Not accepted. Set automatically.'],
-  ['missing', 'Missing', 'progress', 250, 'What is still needed, or when a decision email will go out. Set automatically.'],
+  ['invite', 'Invite', 'decide', 70, 'For someone you typed in: tick to email them an invitation with a link to say yes or no. It goes out about 10 minutes later. Untick before then to cancel. You get an email with their answer.'],
+  ['accept', 'Accept', 'decide', 75, 'Tick to accept. The email goes out about 10 minutes later. Untick before then to cancel. For someone invited who said yes by email, tick this to send them their welcome email.'],
+  ['reject', 'Not accepted', 'decide', 100, 'Tick to decline. The email goes out about 10 minutes later. Untick before then to cancel. For someone invited who said no by email, this just marks them Declined, with no email.'],
+  ['inviteNote', 'Invitation note', 'decide', 220, 'Optional. A personal line for the invitation email and their page, like "We would love to have you on the space biology panel."'],
+  ['notes', 'Notes', 'decide', 220, 'For organizers only. Never emailed. Messages people add when they answer an invitation are added here.'],
+  ['status', 'Status', 'progress', 110, 'Submitted, Invited, Accepted, Complete, Declined or Not accepted. Set automatically.'],
+  ['missing', 'Missing', 'progress', 250, 'What is still needed, when a decision email or invitation will go out, or that an invitation is waiting for an answer. Set automatically.'],
   ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Registrations tab. You can also tick it yourself.'],
   ['inProgram', 'In program', 'progress', 200, 'Where they are in the Program tab, or "Not yet" for an accepted person who is not placed yet. Set automatically.'],
   ['headshot', 'Headshot', 'progress', 200, ''],
@@ -154,6 +156,7 @@ function defaultSettings_(year) {
 }
 
 // [name, subject, message, when it sends]. Words in {curly brackets} are filled in for each person.
+// An older Sheet calls Welcome "Invited" (see OLD_EMAIL_NAMES).
 const DEFAULT_EMAILS = [
   ['Submission received',
     'We received your abstract for ASTRA {year}',
@@ -163,10 +166,18 @@ const DEFAULT_EMAILS = [
     'Your abstract was accepted to ASTRA {year}',
     'Hi {first name},\n\nCongratulations! Your abstract "{title}" has been accepted, and we would like you to {part} at ASTRA {year}.\n\nPlease add the following through your personal portal {deadline}:\n\n{to do}\n\nYour portal:\n{portal link}\n\nThe link is personal, so please keep it to yourself. You can come back to it at any time to see what is left or to replace a file.\n\nWe look forward to seeing you at ASTRA {year}.\n\nThe ASTRA Workshop organizers\n{website}',
     'When an abstract is accepted.'],
-  ['Invited',
+  ['Invitation',
+    'Invitation to {part} at ASTRA {year}',
+    'Hi {first name},\n\nOn behalf of the ASTRA Workshop organizers, we would like to invite you to {part} at ASTRA {year}.\n\n{note}\n\nPlease let us know whether you can take part by choosing Yes or No on your personal page:\n{portal link}\n\nIf you say yes, the same page will show what we need from you for the program, like a headshot and a short bio. If you have any questions first, just reply to this email.\n\nWe hope you can join us.\n\nThe ASTRA Workshop organizers\n{website}',
+    'When Invite is ticked for someone typed into Participants.'],
+  ['Invitation reminder',
+    'Can you join us at ASTRA {year}?',
+    'Hi {first name},\n\nWe wanted to follow up on our invitation to {part} at ASTRA {year}. When you have a moment, please let us know whether you can take part:\n{portal link}\n\nIf you have any questions, just reply to this email.\n\nThank you!\n\nThe ASTRA Workshop organizers\n{website}',
+    'When an organizer ticks "Send reminders now" and an invited person has not answered yet.'],
+  ['Welcome',
     'Welcome to ASTRA {year}',
     'Hi {first name},\n\nThank you for agreeing to {part} at ASTRA {year}. To get you into the program, please add the following through your personal portal {deadline}:\n\n{to do}\n\nYour portal:\n{portal link}\n\nThe link is personal, so please keep it to yourself. You can come back to it at any time to see what is left or to replace a file.\n\nWe look forward to seeing you at ASTRA {year}.\n\nThe ASTRA Workshop organizers\n{website}',
-    'When someone added by the organizers (no abstract) is accepted.'],
+    'When someone invited says yes, or when someone typed in by the organizers is accepted.'],
   ['Not accepted',
     'Your abstract for ASTRA {year}',
     'Hi {first name},\n\nThank you for submitting "{title}" to ASTRA {year}. After reviewing all submissions, we are sorry that we are not able to include it in this year\'s program.\n\nWe hope you will still join us at the workshop, and we would be glad to see your work in a future year.\n\nThe ASTRA Workshop organizers\n{website}',
@@ -180,6 +191,8 @@ const DEFAULT_EMAILS = [
     'Hi {first name},\n\nThank you! We have everything we need from you for ASTRA {year}.\n\nYou can still open your portal to check or replace your files:\n{portal link}\n\nSee you at the workshop.\n\nThe ASTRA Workshop organizers\n{website}',
     'Once someone has everything in.'],
 ];
+const OLD_EMAIL_NAMES = { Invited: 'Welcome' };
+const EMAIL_HELP = 'Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}, and {note} (the Invitation note) in the invitation. Keep them spelled exactly like this.';
 
 // ---------------------------------------------------------------------------
 //  Web app: the website talks to these
@@ -200,6 +213,7 @@ function doPost(e) {
     const p = (e && e.parameter) || {};
     if (p.form) return json_(receiveForm_(p));
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (body.action === 'answer') return json_(answerInvitation_(body));
     if (body.action === 'bio') return json_(saveBio_(body));
     if (body.action === 'start') return json_(startUpload_(body));
     if (body.action === 'chunk') return json_(uploadChunk_(body));
@@ -315,23 +329,36 @@ function missingLabel_(key) {
 
 function statusOf_(row, setting) {
   if (row.decision === 'Not accepted') return 'Not accepted';
+  if (row.decision === 'Invited' || row.decision === 'Declined') return row.decision;
   if (row.decision === 'Accepted') return missingKeys_(row, setting).length ? 'Accepted' : 'Complete';
   return 'Submitted';
 }
 
-// What a row's Accept / Not accepted ticks mean right now.
-// pending: the value to keep in "Ticked at" ("accept|<time>" or "reject|<time>"), so the wait
-// starts when the tick (and, for Accept, the role) is first seen.
-// due: 'accept' or 'reject' once the wait is over. sendAt: when it will be due. note: a problem to show.
+// Invited (waiting for an answer) and Declined rows can still be decided by the organizers
+function canDecide_(row) {
+  return !row.decision || row.decision === 'Invited' || row.decision === 'Declined';
+}
+
+// What a row's Invite / Accept / Not accepted ticks mean right now.
+// pending: the value to keep in "Ticked at" ("invite|<time>", "accept|<time>" or "reject|<time>"),
+// so the wait starts when the tick (and, for Invite and Accept, the role) is first seen.
+// due: 'invite', 'accept' or 'reject' once the wait is over. sendAt: when it will be due. note: a problem to show.
+// Once invited, Invite is done; Accept then stands for a yes and Not accepted for a no given some other way.
 function decisionPlan_(row, nowMs, waitMs) {
-  if (row.decision) return { pending: row.tickedAt || '', due: null, sendAt: 0, note: '' };
+  if (!canDecide_(row)) return { pending: row.tickedAt || '', due: null, sendAt: 0, note: '' };
+  const invited = !!row.decision;
+  const invite = !invited && isTrue_(row.invite);
   const accept = isTrue_(row.accept);
-  const reject = isTrue_(row.reject);
+  const reject = row.decision !== 'Declined' && isTrue_(row.reject);
+  const minutes = Math.round(waitMs / 60000);
   let kind = null;
   let note = '';
-  if (accept && reject) note = 'Tick Accept or Not accepted, not both.';
-  else if ((accept || reject) && !EMAIL_RE.test(clean_(row.email))) note = 'Add a valid email address first.';
-  else if (accept && !ROLES[row.role]) note = 'Pick a Role. The acceptance email goes out ' + Math.round(waitMs / 60000) + ' minutes after.';
+  if (invite && (accept || reject)) note = 'Tick one box: Invite, Accept or Not accepted.';
+  else if (accept && reject) note = 'Tick Accept or Not accepted, not both.';
+  else if ((invite || accept || reject) && !EMAIL_RE.test(clean_(row.email))) note = 'Add a valid email address first.';
+  else if (invite && !ROLES[row.role]) note = 'Pick a Role. The invitation goes out ' + minutes + ' minutes after.';
+  else if (accept && !ROLES[row.role]) note = 'Pick a Role. The acceptance email goes out ' + minutes + ' minutes after.';
+  else if (invite) kind = 'invite';
   else if (accept) kind = 'accept';
   else if (reject) kind = 'reject';
   if (!kind) return { pending: '', due: null, sendAt: 0, note: note };
@@ -468,7 +495,29 @@ function ensureColumns_(sheet) {
     sheet.setColumnWidth(at, column[3]);
     if (column[2] === 'system') sheet.hideColumns(at);
     if (column[0] === 'inProgram') notYetRule_(sheet, at);
+    if (column[0] === 'invite') inviteAdded_(sheet, at, headers);
   });
+}
+
+// An older Sheet getting the Invite column: boxes on the rows typed in by the organizers,
+// and colors for the Invited and Declined statuses
+function inviteAdded_(sheet, col, headers) {
+  const idCol = headers.indexOf('ID') + 1;
+  if (idCol > 0 && sheet.getLastRow() > 1) {
+    sheet.getRange(2, idCol, sheet.getLastRow() - 1, 1).getValues().forEach((line, i) => {
+      if (/^I-/.test(String(line[0]).trim())) sheet.getRange(i + 2, col).insertCheckboxes();
+    });
+  }
+  const statusCol = headers.indexOf('Status') + 1;
+  const rules = sheet.getConditionalFormatRules();
+  if (statusCol > 0 && Array.isArray(rules)) sheet.setConditionalFormatRules(rules.concat(inviteStatusRules_(sheet.getRange(2, statusCol, sheet.getMaxRows() - 1, 1))));
+}
+
+function inviteStatusRules_(range) {
+  return [
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Invited').setBackground('#FDF0D5').setFontColor('#8A5A00').setRanges([range]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Declined').setBackground('#F1F1F1').setFontColor('#6B6B6B').setRanges([range]).build(),
+  ];
 }
 
 // "Not yet" in the In program column shows in amber
@@ -493,9 +542,9 @@ function setLink_(ctx, row, key, text, url) {
   row[key] = text;
 }
 
-function addCheckboxes_(ctx, row) {
+function addCheckboxes_(ctx, row, keys) {
   const t = table_(ctx);
-  ['accept', 'reject', 'registered'].forEach((key) => {
+  (keys || ['accept', 'reject', 'registered']).forEach((key) => {
     const cell = t.sheet.getRange(row._row, t.cols[key]);
     cell.insertCheckboxes();
     if (!isTrue_(row[key])) {
@@ -521,11 +570,14 @@ function registeredEmails_(ctx) {
   return set;
 }
 
-function rowByToken_(ctx, token) {
+// invitation: also find someone invited who has not answered yet, or who said no
+function rowByToken_(ctx, token, invitation) {
   const t = clean_(token, 100);
   if (!/^[a-f0-9]{32,40}$/.test(t)) throw UserError_('This portal link is not complete. Open the link from your email again, or copy all of it.');
   const row = table_(ctx).rows.find((r) => String(r.token).trim() === t);
-  if (!row || row.decision !== 'Accepted') throw UserError_('This portal link is not active. If you think this is a mistake, reply to your acceptance email.');
+  if (row && invitation && (row.decision === 'Invited' || row.decision === 'Declined')) return row;
+  if (row && row.decision === 'Invited') throw UserError_('Please answer the invitation first. Reload this page to see it.');
+  if (!row || row.decision !== 'Accepted') throw UserError_('This portal link is not active. If you think this is a mistake, reply to the email that had this link.');
   return row;
 }
 
@@ -632,7 +684,8 @@ function templates_(ctx) {
   const sheet = ctx.book.getSheetByName(TAB.emails);
   if (sheet && sheet.getLastRow() > 1) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues().forEach((line) => {
-      const name = String(line[0]).trim();
+      const typed = String(line[0]).trim();
+      const name = OLD_EMAIL_NAMES[typed] || typed;
       if (list[name] && has_(line[1]) && has_(line[2])) list[name] = { subject: String(line[1]), message: String(line[2]) };
     });
   }
@@ -662,6 +715,7 @@ function emailVars_(ctx, row) {
     deadline: deadline ? 'by ' + deadline : 'as soon as you can',
     'registration page': clean_(ctx.setting('Registration page')),
     website: SITE,
+    note: clean_(row.inviteNote, 2000),
   };
 }
 
@@ -669,7 +723,9 @@ function emailVars_(ctx, row) {
 function sendTemplate_(ctx, name, row) {
   const template = templates_(ctx)[name];
   const vars = emailVars_(ctx, row);
-  return sendMail_(ctx, clean_(row.email), fill_(template.subject, vars), fill_(template.message, vars));
+  // An empty {word} on a line of its own leaves no gap behind
+  const message = fill_(template.message, vars).replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n');
+  return sendMail_(ctx, clean_(row.email), fill_(template.subject, vars), message);
 }
 
 function sendMail_(ctx, to, subject, body, options) {
@@ -752,7 +808,7 @@ function processRow_(ctx, row) {
   if (!has_(row.id)) {
     setCell_(ctx, row, 'id', nextId_(table_(ctx).rows.map((r) => r.id), 'I', ctx.year));
     if (!has_(row.submitted)) setCell_(ctx, row, 'submitted', ctx.now);
-    addCheckboxes_(ctx, row);
+    addCheckboxes_(ctx, row, ['invite', 'accept', 'reject', 'registered']);
   }
 
   if (!isTrue_(row.registered) && has_(row.email) && registeredEmails_(ctx)[normEmail_(row.email)]) {
@@ -760,7 +816,7 @@ function processRow_(ctx, row) {
   }
 
   let note = '';
-  if (!row.decision) {
+  if (canDecide_(row)) {
     const plan = decisionPlan_(row, ctx.now.getTime(), waitMs_(ctx));
     if (String(plan.pending) !== String(row.tickedAt || '')) setCell_(ctx, row, 'tickedAt', plan.pending);
     if (plan.due) {
@@ -769,11 +825,17 @@ function processRow_(ctx, row) {
         note = 'Email not sent yet (' + (ctx.mailError || 'unknown problem') + '). It tries again every few minutes.';
       }
     } else if (plan.sendAt) {
-      const what = plan.pending.indexOf('accept') === 0 ? 'Acceptance' : '"Not accepted"';
-      const box = plan.pending.indexOf('accept') === 0 ? 'Accept' : 'Not accepted';
-      note = what + ' email goes out after ' + Utilities.formatDate(new Date(plan.sendAt), ctx.tz, 'h:mm a') + '. Untick ' + box + ' before then to cancel.';
+      const at = Utilities.formatDate(new Date(plan.sendAt), ctx.tz, 'h:mm a');
+      const kind = plan.pending.split('|')[0];
+      if (kind === 'invite') note = 'Invitation goes out after ' + at + '. Untick Invite before then to cancel.';
+      else if (kind === 'accept') note = (welcomes_(row) ? 'Welcome' : 'Acceptance') + ' email goes out after ' + at + '. Untick Accept before then to cancel.';
+      else if (row.decision === 'Invited') note = 'Marked as declined after ' + at + ' (no email is sent). Untick Not accepted before then to cancel.';
+      else note = '"Not accepted" email goes out after ' + at + '. Untick Not accepted before then to cancel.';
     } else {
       note = plan.note;
+    }
+    if (!note && row.decision === 'Invited') {
+      note = 'Waiting for their answer' + (row.decidedAt instanceof Date ? ' (invited ' + Utilities.formatDate(row.decidedAt, ctx.tz, 'MMM d') + ')' : '') + '.';
     }
   }
 
@@ -792,14 +854,26 @@ function processRow_(ctx, row) {
   if (String(row.missing) !== missing) setCell_(ctx, row, 'missing', missing);
 }
 
+// Accepting someone invited, or typed in without an abstract, sends Welcome instead of Accepted
+function welcomes_(row) {
+  return !!row.decision || !has_(row.title) || /^I-/.test(String(row.id).trim());
+}
+
 function sendDecision_(ctx, row, kind) {
-  if (kind === 'accept') {
+  if (kind === 'invite' || kind === 'accept') {
     if (!has_(row.token)) setCell_(ctx, row, 'token', newToken_());
-    personFolder_(ctx, row);
     if (!has_(row.portal)) setCell_(ctx, row, 'portal', portalUrl_(String(row.token).trim()));
-    const template = has_(row.title) ? 'Accepted' : 'Invited';
-    if (!sendTemplate_(ctx, template, row)) return false;
+  }
+  if (kind === 'invite') {
+    if (!sendTemplate_(ctx, 'Invitation', row)) return false;
+    setCell_(ctx, row, 'decision', 'Invited');
+  } else if (kind === 'accept') {
+    personFolder_(ctx, row);
+    if (!sendTemplate_(ctx, welcomes_(row) ? 'Welcome' : 'Accepted', row)) return false;
     setCell_(ctx, row, 'decision', 'Accepted');
+  } else if (row.decision === 'Invited') {
+    // They said no some other way: nothing to email
+    setCell_(ctx, row, 'decision', 'Declined');
   } else {
     if (!sendTemplate_(ctx, 'Not accepted', row)) return false;
     setCell_(ctx, row, 'decision', 'Not accepted');
@@ -908,7 +982,7 @@ const ACTIONS = {
 function actionRows_(year) {
   return [
     ['Check everything now', 'Runs by itself every few minutes. Tick to run it right away.'],
-    ['Send reminders now', 'Emails everyone accepted who still has something missing (at most once a day each).'],
+    ['Send reminders now', 'Emails everyone accepted who still has something missing, and everyone invited who has not answered after a day (at most once a day each).'],
     ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. It shows there about 2 minutes later.'],
     ['Publish working program', 'Puts the Program tab on the website as the working program, marked as still changing, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.'],
     ['Publish final program', 'The same, marked as the final program. Tick again after any late change.'],
@@ -950,13 +1024,18 @@ function runPendingActions_(ctx, only) {
   return ran;
 }
 
+// Accepted people with something missing, and invited people who have not answered
+// (once their invitation is a day old). At most one reminder a day each.
 function sendReminders_(ctx) {
   let sent = 0;
   const dayAgo = ctx.now.getTime() - 20 * 3600 * 1000;
+  const recent = (when) => when instanceof Date && when.getTime() > dayAgo;
   table_(ctx).rows.forEach((row) => {
-    if (row.decision !== 'Accepted' || statusOf_(row, ctx.setting) === 'Complete') return;
-    if (row.remindedAt instanceof Date && row.remindedAt.getTime() > dayAgo) return;
-    if (sendTemplate_(ctx, 'Reminder', row)) {
+    const invited = row.decision === 'Invited';
+    if (invited && recent(row.decidedAt)) return;
+    if (!invited && (row.decision !== 'Accepted' || statusOf_(row, ctx.setting) === 'Complete')) return;
+    if (recent(row.remindedAt)) return;
+    if (sendTemplate_(ctx, invited ? 'Invitation reminder' : 'Reminder', row)) {
       setCell_(ctx, row, 'remindedAt', ctx.now);
       sent += 1;
     }
@@ -1079,13 +1158,16 @@ function receiveMessage_(ctx, form, p) {
 
 function portalView_(token) {
   const ctx = context_();
-  const row = rowByToken_(ctx, token);
+  const row = rowByToken_(ctx, token, true);
   return portalState_(ctx, row, true);
 }
 
+// stage: 'invited' (waiting for their yes or no), 'declined' or 'confirmed'.
+// The items show an invited person what a yes will ask of them.
 function portalState_(ctx, row, withPhoto) {
   const req = requirements_(row.role, ctx.setting);
   const status = statusOf_(row, ctx.setting);
+  const stage = row.decision === 'Invited' ? 'invited' : row.decision === 'Declined' ? 'declined' : 'confirmed';
   const items = req.needs.concat(req.optional).map((key) => ({
     key: key,
     label: ITEMS[key].label,
@@ -1119,11 +1201,14 @@ function portalState_(ctx, row, withPhoto) {
     chunkBytes: CHUNK_BYTES,
     photo: '',
     program: null,
+    stage: stage,
+    note: stage === 'invited' ? clean_(row.inviteNote, 2000) : '',
   };
-  const stage = ctx.props.getProperty('PROGRAM_STAGE_' + ctx.year);
-  if (stage && has_(row.slot)) {
+  if (stage !== 'confirmed') return state;
+  const programStage = ctx.props.getProperty('PROGRAM_STAGE_' + ctx.year);
+  if (programStage && has_(row.slot)) {
     try {
-      state.program = { stage: stage, sessions: JSON.parse(String(row.slot)), url: SITE + '/' + ctx.year + '/program/' };
+      state.program = { stage: programStage, sessions: JSON.parse(String(row.slot)), url: SITE + '/' + ctx.year + '/program/' };
     } catch (error) {
       // An unreadable slot just leaves the program out
     }
@@ -1138,6 +1223,41 @@ function portalState_(ctx, row, withPhoto) {
     }
   }
   return state;
+}
+
+// An invited person says yes or no on their portal page, with an optional message
+function answerInvitation_(body) {
+  const answer = clean_(body.answer, 10).toLowerCase();
+  if (answer !== 'yes' && answer !== 'no') throw UserError_('Choose Yes or No.');
+  const message = clean_(body.message, 2000);
+  return withLock_(() => {
+    const ctx = context_();
+    const row = rowByToken_(ctx, body.t, true);
+    const before = row.decision === 'Accepted' ? 'yes' : row.decision === 'Declined' ? 'no' : '';
+    if (before === answer) return portalState_(ctx, row, false); // a second click
+    if (before === 'yes') throw UserError_('You have already said yes. To change that, reply to your invitation email.');
+    if (before === 'no') throw UserError_('You have already told us you can\u2019t take part. If you have changed your mind, reply to your invitation email.');
+    const yes = answer === 'yes';
+    const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d');
+    if (message) {
+      setCell_(ctx, row, 'notes', (has_(row.notes) ? String(row.notes) + '\n' : '') + 'Their reply (' + when + '): ' + message);
+    }
+    setCell_(ctx, row, 'decision', yes ? 'Accepted' : 'Declined');
+    processRow_(ctx, row);
+    if (yes && sendTemplate_(ctx, 'Welcome', row)) setCell_(ctx, row, 'decidedAt', ctx.now);
+
+    const name = clean_(row.name) || clean_(row.email);
+    const part = ROLES[row.role] ? ROLES[row.role].part : 'take part';
+    const lines = [
+      name + ' (' + clean_(row.email) + ') said ' + (yes ? 'YES' : 'no') + ' to your invitation to ' + part + ' at ASTRA ' + ctx.year + '.',
+      message ? '\nTheir message:\n' + message : '\nThey did not add a message.',
+      yes ? '\nThey are now Accepted. Their page asks them for: ' + (missingKeys_(row, ctx.setting).map(missingLabel_).join(', ') || 'nothing more') + '.'
+        : '\nThey are marked Declined in Participants.',
+      '\nID: ' + row.id,
+    ];
+    notifyOrganizers_(ctx, name + (yes ? ' accepted' : ' declined') + ' your invitation to ASTRA ' + ctx.year, lines.join('\n'), row.email);
+    return portalState_(ctx, row, false);
+  });
 }
 
 function saveBio_(body) {
@@ -1288,6 +1408,34 @@ const GUEST_COLUMNS = [
 
 // Parts added after a Sheet was made: new tabs, the "Add a speaker" column and any
 // missing action boxes on Start here (the old "Update website" box becomes "Publish working program")
+// Emails a newer version added (Invitation, Invitation reminder) go in after the one before them,
+// "Invited" is now called Welcome, and the line about {words} mentions {note}
+function addEmails_(book) {
+  const sheet = book.getSheetByName(TAB.emails);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const names = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
+  Object.keys(OLD_EMAIL_NAMES).forEach((old) => {
+    const at = names.indexOf(old);
+    const name = OLD_EMAIL_NAMES[old];
+    if (at === -1 || names.indexOf(name) !== -1) return;
+    sheet.getRange(at + 1, 1).setValue(name);
+    sheet.getRange(at + 1, 4).setValue(DEFAULT_EMAILS.find((line) => line[0] === name)[3]);
+    names[at] = name;
+  });
+  DEFAULT_EMAILS.forEach((line, i) => {
+    if (i === 0 || names.indexOf(line[0]) !== -1) return;
+    const after = names.indexOf(DEFAULT_EMAILS[i - 1][0]);
+    if (after === -1) return;
+    const row = after + 2;
+    sheet.insertRowsBefore(row, 1);
+    sheet.getRange(row, 1, 1, 4).setValues([line]).setVerticalAlignment('top').setWrap(true)
+      .setFontWeight('normal').setFontColor('#000000').setBackground(null);
+    names.splice(after + 1, 0, line[0]);
+  });
+  const help = names.findIndex((name) => name.indexOf('Words in {curly brackets}') === 0);
+  if (help !== -1 && names[help] !== EMAIL_HELP) sheet.getRange(help + 1, 1).setValue(EMAIL_HELP);
+}
+
 function addNewParts_(ctx) {
   const book = ctx.book;
   const after = (name) => {
@@ -1306,9 +1454,16 @@ function addNewParts_(ctx) {
     setUpAddColumn_(program, cols.speakers + 1, book);
   }
 
+  addEmails_(book);
+
   const start = book.getSheetByName(TAB.start);
   if (!start || start.getLastRow() < 1) return;
   const labels = start.getRange(1, 1, start.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
+  const step3 = labels.indexOf(OLD_START_STEP_3);
+  if (step3 !== -1) {
+    start.getRange(step3 + 1, 1).setValue(START_STEP_3);
+    labels[step3] = START_STEP_3;
+  }
   const rows = actionRows_(ctx.year);
   const renamed = labels.indexOf('Update website');
   const working = rows.findIndex((action) => action[0] === 'Publish working program');
@@ -1328,6 +1483,12 @@ function addNewParts_(ctx) {
     start.getRange(row, 2).insertCheckboxes();
     start.getRange(row, 3, 1, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top').setBackground(null);
     labels.splice(after + 1, 0, action[0]);
+  });
+  // Descriptions a newer version reworded
+  const texts = start.getRange(1, 3, start.getLastRow(), 1).getValues();
+  rows.forEach((action) => {
+    const at = labels.indexOf(action[0]);
+    if (at !== -1 && String(texts[at][0]) !== action[1]) start.getRange(at + 1, 3).setValue(action[1]);
   });
 }
 
@@ -2337,7 +2498,7 @@ function buildSheet_(book, year) {
     rule('Complete', '#D3F2DC', '#14622F'),
     rule('Accepted', '#DDF3FD', '#0A4C78'),
     rule('Not accepted', '#F1F1F1', '#6B6B6B'),
-  ]);
+  ].concat(inviteStatusRules_(statusRange)));
   notYetRule_(people, col('inProgram'));
   const systemFrom = col('token');
   people.hideColumns(systemFrom, COLUMNS.length - systemFrom + 1);
@@ -2355,7 +2516,7 @@ function buildSheet_(book, year) {
   emails.setColumnWidth(3, 520);
   emails.setColumnWidth(4, 240);
   emails.setFrozenRows(1);
-  emails.getRange(DEFAULT_EMAILS.length + 3, 1).setValue('Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}. Keep them spelled exactly like this.')
+  emails.getRange(DEFAULT_EMAILS.length + 3, 1).setValue(EMAIL_HELP)
     .setFontColor('#555555');
 
   // Settings
@@ -2374,6 +2535,9 @@ function buildSheet_(book, year) {
   buildStartTab_(first, year);
 }
 
+const START_STEP_3 = '3. To invite a speaker, panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Invite. They get an email with a link to say yes or no, and you get an email with their answer. Add a personal line in Invitation note if you like. If someone already said yes, tick Accept instead.';
+const OLD_START_STEP_3 = '3. To add an invited panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Accept.';
+
 function buildStartTab_(sheet, year) {
   const text = [
     ['ASTRA ' + year + ' Workshop Sheet', '', '', ''],
@@ -2381,7 +2545,7 @@ function buildStartTab_(sheet, year) {
     ['How it works', '', '', ''],
     ['1. Abstracts sent from the website appear in Participants by themselves, with a reference like A-' + year + '-001.', '', '', ''],
     ['2. To accept someone, make sure their Role is right, then tick Accept. To decline, tick Not accepted. The email goes out about 10 minutes later; untick before then to cancel.', '', '', ''],
-    ['3. To add an invited panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Accept.', '', '', ''],
+    [START_STEP_3, '', '', ''],
     ['4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder with their name, like "Jane Smith - Slides.pdf". Fixing a name here renames their folder and files.', '', '', ''],
     ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
     ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],

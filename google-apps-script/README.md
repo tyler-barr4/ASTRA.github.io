@@ -8,8 +8,10 @@ workflow behind the website:
    with a reference like `A-2027-001`, and the organizers get an alert.
 2. **Decisions**: an organizer checks the Role (Talk, Poster, Panelist or
    Keynote) and ticks **Accept** or **Not accepted**. The email goes out about
-   10 minutes later, so a tick can be undone. Invited panelists and keynotes
-   are added by typing their name and email in a new row.
+   10 minutes later, so a tick can be undone.
+   **Invitations**: to ask a speaker, panelist or keynote to take part, type
+   their name and email in a new row, pick the Role and tick **Invite**. See
+   [Inviting someone](#inviting-someone).
 3. **Speaker portal**: accepted people get a private link,
    `https://astraworkshop.org/portal/#<code>`. They add a headshot (cropped to
    a square), a bio, and slides or a poster as their role needs. Every file is
@@ -76,6 +78,34 @@ ASTRA Workshop/
 
 A hidden **Names** tab holds the list behind the Program tab's name picker.
 Leave it alone; the script rebuilds it.
+
+## Inviting someone
+
+1. In **Participants**, type the person's **Name** and **Email** in a new row
+   and pick their **Role**. The row gets an `I-` reference and an **Invite**
+   box.
+2. Optionally write a personal line in **Invitation note**, like "We would love
+   to have you on the space biology panel." It goes into the email and onto
+   their page.
+3. Tick **Invite**. The invitation goes out about 10 minutes later (untick
+   before then to cancel), and Status turns **Invited**.
+4. The email links to their own page on the website, where they choose
+   **Yes, I'll Take Part** or **No, I Can't Make It** and can add a message.
+   - **Yes**: Status turns **Accepted**, they get the Welcome email with what
+     is needed, and the page shows their steps right away.
+   - **No**: Status turns **Declined**. No email goes to them.
+   - Either way the organizers get an alert email, and any message they wrote
+     is added to **Notes**.
+5. **Send reminders now** also sends the "Invitation reminder" email to anyone
+   who has not answered a day after their invitation.
+
+If someone answers by email instead, tick **Accept** for a yes (they get the
+Welcome email) or **Not accepted** for a no (they are marked Declined, with no
+email). Someone who already agreed before you added them can skip the
+invitation: tick **Accept** instead of Invite.
+
+The emails are **Invitation**, **Invitation reminder** and **Welcome** in the
+Emails tab. `{note}` is the Invitation note.
 
 ## Files
 

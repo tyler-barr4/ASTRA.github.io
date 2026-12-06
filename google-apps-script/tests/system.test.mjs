@@ -349,6 +349,182 @@ test('an invited panelist added by hand', () => {
   assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Panelists\/Grace Hopper$/);
 });
 
+// An organizer types someone in, picks the Role and ticks Invite
+function invite(g, row, name, email, role, note = '') {
+  g.edit('Participants', row, 'Name', name);
+  g.edit('Participants', row, 'Email', email);
+  g.edit('Participants', row, 'Role', role);
+  if (note) g.edit('Participants', row, 'Invitation note', note);
+  g.edit('Participants', row, 'Invite', true);
+}
+
+test('an invitation: they say yes on their page and the portal steps appear', () => {
+  const g = ready();
+  g.form(abstract());
+  g.mail.length = 0;
+  invite(g, 3, 'Grace Hopper', 'grace@navy.example', 'Panelist', 'We would love to have you on the space computing panel.');
+  assert.equal(g.cellOf(3, 'Invite').checkbox, true);
+  assert.equal(g.cellOf(2, 'Invite').checkbox, false, 'abstract rows get no Invite box');
+  let row = g.people()[1];
+  assert.match(row.Missing, /^Invitation goes out after 10:10 AM\. Untick Invite before then to cancel\.$/);
+  assert.equal(row.Status, 'Submitted');
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  const email = g.mail[0];
+  assert.equal(email.to, 'grace@navy.example');
+  assert.equal(email.subject, 'Invitation to join a panel at ASTRA 2027');
+  assert.match(email.body, /invite you to join a panel at ASTRA 2027\.\n\nWe would love to have you on the space computing panel\.\n\nPlease let us know/);
+  row = g.people()[1];
+  assert.match(email.body, new RegExp('https://astraworkshop.org/portal/#' + row.Token));
+  assert.equal(row.Status, 'Invited');
+  assert.equal(row.Decision, 'Invited');
+  assert.match(row.Missing, /^Waiting for their answer \(invited Mar 1/);
+  assert.equal(row.Folder, '', 'no folder until they say yes');
+
+  // Their page: the invitation, with what a yes asks for
+  const token = row.Token;
+  const view = g.portal(token);
+  assert.equal(view.ok, true);
+  assert.equal(view.stage, 'invited');
+  assert.equal(view.firstName, 'Grace');
+  assert.equal(view.part, 'join a panel');
+  assert.equal(view.note, 'We would love to have you on the space computing panel.');
+  assert.deepEqual(view.items.map((i) => i.key), ['headshot', 'bio']);
+  // Nothing can be sent before they answer
+  const early = g.post({ action: 'bio', t: token, bio: 'Grace wrote compilers.' });
+  assert.equal(early.ok, false);
+  assert.match(early.error, /answer the invitation first/);
+  assert.equal(g.post({ action: 'answer', t: token, answer: 'maybe' }).ok, false);
+
+  // Yes, with a message
+  g.mail.length = 0;
+  const yes = g.post({ action: 'answer', t: token, answer: 'yes', message: 'Happy to! I can only come on the first day.' });
+  assert.equal(yes.ok, true, JSON.stringify(yes));
+  assert.equal(yes.stage, 'confirmed');
+  assert.deepEqual(yes.items.map((i) => i.key), ['headshot', 'bio']);
+  row = g.people()[1];
+  assert.equal(row.Status, 'Accepted');
+  assert.equal(row.Missing, 'Headshot, Bio');
+  assert.match(row.Notes, /^Their reply \(Mar 1.*\): Happy to! I can only come on the first day\.$/);
+  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Panelists\/Grace Hopper$/);
+  assert.equal(g.mail.length, 2);
+  const welcome = g.mail.find((m) => m.to === 'grace@navy.example');
+  assert.equal(welcome.subject, 'Welcome to ASTRA 2027');
+  assert.match(welcome.body, /• A headshot/);
+  const alert = g.mail.find((m) => m.to === 'info@astraworkshop.org');
+  assert.equal(alert.subject, 'Grace Hopper accepted your invitation to ASTRA 2027');
+  assert.match(alert.body, /said YES to your invitation to join a panel/);
+  assert.match(alert.body, /I can only come on the first day/);
+  assert.match(alert.body, /asks them for: Headshot, Bio/);
+  assert.equal(alert.replyTo, 'grace@navy.example');
+
+  // A second click changes nothing; a later "no" is refused
+  assert.equal(g.post({ action: 'answer', t: token, answer: 'yes' }).stage, 'confirmed');
+  const no = g.post({ action: 'answer', t: token, answer: 'no' });
+  assert.equal(no.ok, false);
+  assert.match(no.error, /already said yes/);
+  assert.equal(g.mail.length, 2);
+  // Now the portal works as for anyone accepted
+  assert.equal(g.post({ action: 'bio', t: token, bio: 'Grace wrote compilers.', consent: true }).ok, true);
+  g.advance(30);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 2, 'the timer sends nothing more');
+});
+
+test('an invitation: a no, reminders, and answers given by email', () => {
+  const g = ready();
+  invite(g, 2, 'Sally Ride', 'sally@example.org', 'Keynote');
+  invite(g, 3, 'Mary Jackson', 'mary@example.org', 'Talk');
+  invite(g, 4, 'Dorothy Vaughan', 'dorothy@example.org', 'Panelist');
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 3);
+  assert.doesNotMatch(g.mail[0].body, /\n\n\n/, 'no gap where the empty note was');
+  assert.match(g.mail[0].subject, /^Invitation to give a keynote/);
+  assert.deepEqual(g.people().map((r) => r.Status), ['Invited', 'Invited', 'Invited']);
+
+  // Reminders skip invitations sent in the last day
+  const reminders = () => { g.edit('Start here', startRow(g, 'Send reminders now'), 2, true); return g.tab('Start here').get(startRow(g, 'Send reminders now'), 4); };
+  g.mail.length = 0;
+  assert.match(reminders(), /^Sent 0 reminders/);
+  g.advance(21 * 60);
+  assert.match(reminders(), /^Sent 3 reminders/);
+  assert.equal(g.mail[0].subject, 'Can you join us at ASTRA 2027?');
+  assert.match(g.mail[0].body, /follow up on our invitation to give a keynote/);
+  assert.match(g.mail[0].body, new RegExp(g.people()[0].Token));
+
+  // Sally says no on her page
+  g.mail.length = 0;
+  const token = g.people()[0].Token;
+  const no = g.post({ action: 'answer', t: token, answer: 'no', message: '' });
+  assert.equal(no.ok, true, JSON.stringify(no));
+  assert.equal(no.stage, 'declined');
+  assert.equal(g.people()[0].Status, 'Declined');
+  assert.equal(g.people()[0].Notes, '', 'no message, no note');
+  assert.equal(g.mail.length, 1, 'only the alert');
+  assert.equal(g.mail[0].subject, 'Sally Ride declined your invitation to ASTRA 2027');
+  assert.match(g.mail[0].body, /They did not add a message/);
+  assert.equal(g.portal(token).stage, 'declined');
+  assert.match(g.post({ action: 'answer', t: token, answer: 'yes' }).error, /changed your mind, reply to your invitation email/);
+  assert.equal(g.post({ action: 'start', t: token, kind: 'headshot', fileName: 'a.jpg', size: 10 }).ok, false);
+
+  // Mary said yes by email: the organizer ticks Accept, and she gets the welcome email
+  g.mail.length = 0;
+  g.edit('Participants', 3, 'Accept', true);
+  assert.match(g.people()[1].Missing, /^Welcome email goes out after/);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  assert.equal(g.mail[0].subject, 'Welcome to ASTRA 2027');
+  assert.match(g.mail[0].body, /agreeing to give a talk/);
+  assert.equal(g.people()[1].Status, 'Accepted');
+  assert.equal(g.portal(g.people()[1].Token).stage, 'confirmed');
+
+  // Dorothy said no by email: Not accepted marks her Declined, with no email
+  g.mail.length = 0;
+  g.edit('Participants', 4, 'Not accepted', true);
+  assert.match(g.people()[2].Missing, /^Marked as declined after .* \(no email is sent\)/);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 0);
+  assert.equal(g.people()[2].Status, 'Declined');
+  assert.equal(g.people()[2].Missing, '');
+
+  // Sally changed her mind after all: Accept still works on a Declined row
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.at(-1).subject, 'Welcome to ASTRA 2027');
+  assert.equal(g.people()[0].Status, 'Accepted');
+
+  // Later reminders go to the accepted people only
+  g.mail.length = 0;
+  g.advance(21 * 60);
+  assert.match(reminders(), /^Sent 2 reminders/);
+  assert.deepEqual(g.mail.map((m) => m.subject), ['A few things left for ASTRA 2027', 'A few things left for ASTRA 2027']);
+});
+
+test('problems with the Invite tick show in Missing', () => {
+  const g = ready();
+  g.edit('Participants', 2, 'Name', 'Grace Hopper');
+  g.edit('Participants', 2, 'Invite', true);
+  assert.equal(g.people()[0].Missing, 'Add a valid email address first.');
+  g.edit('Participants', 2, 'Email', 'grace@navy.example');
+  assert.match(g.people()[0].Missing, /^Pick a Role\. The invitation goes out 10 minutes after\./);
+  g.edit('Participants', 2, 'Role', 'Panelist');
+  g.edit('Participants', 2, 'Accept', true);
+  assert.equal(g.people()[0].Missing, 'Tick one box: Invite, Accept or Not accepted.');
+  g.advance(30);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 0);
+  g.edit('Participants', 2, 'Accept', false);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.length, 1);
+  assert.equal(g.people()[0].Status, 'Invited');
+});
+
 test('a keynote may add slides; a role change moves the folder', () => {
   const g = ready();
   g.form(abstract({ format: 'Poster' }));
@@ -605,7 +781,18 @@ test('the 2027 Sheet, made before these existed, gets the new tabs, columns and 
   const drop = (header) => { const col = people.cells[0].indexOf(header); people.cells.forEach((line) => line.splice(col, 1)); };
   drop('In program');
   drop('Published slot');
+  drop('Invite');
+  drop('Invitation note');
+  // Emails as first made: "Invited" for the welcome email, no invitation emails
+  const emails = g.tab('Emails');
+  ['Invitation', 'Invitation reminder'].forEach((name) => emails.cells.splice(emails.cells.findIndex((line) => line[0] === name), 1));
+  emails.cells.find((line) => line[0] === 'Welcome')[0] = 'Invited';
+  emails.cells.find((line) => line[0] === 'Invited')[1] = 'Glad you are coming, {first name}';
+  const help = emails.cells.find((line) => String(line[0]).startsWith('Words in'));
+  help[0] = 'Words in {curly brackets} are filled in for each person: {first name}. Keep them spelled exactly like this.';
   const start = g.tab('Start here');
+  const step3 = start.cells.findIndex((line) => String(line[0]).startsWith('3. '));
+  start.cells[step3][0] = '3. To add an invited panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Accept.';
   // As it was first made: "Update website" after the two boxes, with a note below it
   const first = startRow(g, 'Check everything now');
   start.cells.splice(first - 1, 7, ['Check everything now', false, 'a', ''], ['Send reminders now', false, 'b', ''],
@@ -622,6 +809,12 @@ test('the 2027 Sheet, made before these existed, gets the new tabs, columns and 
   ACTIONS.forEach((label) => assert.equal(start.checkboxes[startRow(g, label) + ',2'], true, label));
   const headers = people.cells[0];
   assert.equal(headers.indexOf('In program'), headers.indexOf('Registered') + 1, 'In program goes next to Registered');
+  assert.deepEqual(headers.slice(headers.indexOf('Role'), headers.indexOf('Notes') + 1), ['Role', 'Invite', 'Accept', 'Not accepted', 'Invitation note', 'Notes']);
+  assert.deepEqual(emails.cells.slice(1, 9).map((line) => line[0]), ['Submission received', 'Accepted', 'Invitation', 'Invitation reminder', 'Welcome', 'Not accepted', 'Reminder', 'All set']);
+  assert.equal(emails.cells.find((line) => line[0] === 'Welcome')[1], 'Glad you are coming, {first name}', 'edited wording stays');
+  assert.match(emails.cells.find((line) => String(line[0]).startsWith('Words in'))[0], /\{note\}/);
+  assert.match(start.cells[step3][0], /tick Invite/);
+  assert.match(start.get(startRow(g, 'Send reminders now'), 3), /everyone invited who has not answered/);
   assert.equal(headers[headers.length - 1], 'Published slot');
   assert.equal(g.people()[0].Name, 'Ada María Lovelace-Byron', 'rows keep their values');
   assert.equal(g.people()[0].Status, 'Submitted');
@@ -629,6 +822,17 @@ test('the 2027 Sheet, made before these existed, gets the new tabs, columns and 
   assert.equal(book.getSheets().filter((s) => s.getName() === 'Program').length, 1, 'added once');
   assert.equal(labels().filter((label) => label === 'Archive this year').length, 1, 'added once');
   assert.equal(people.cells[0].filter((header) => header === 'In program').length, 1, 'added once');
+  assert.equal(emails.cells.filter((line) => line[0] === 'Invitation').length, 1, 'added once');
+  // A typed-in row from before can be invited, and the renamed welcome email keeps its wording
+  g.edit('Participants', 3, 'Name', 'Grace Hopper');
+  g.edit('Participants', 3, 'Email', 'grace@navy.example');
+  g.edit('Participants', 3, 'Role', 'Panelist');
+  g.edit('Participants', 3, 'Invite', true);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(g.mail.at(-1).subject, 'Invitation to join a panel at ASTRA 2027');
+  g.post({ action: 'answer', t: g.people()[1].Token, answer: 'yes' });
+  assert.ok(g.mail.some((m) => m.subject === 'Glad you are coming, Grace'));
 
   // A Program tab made before "Add a speaker": the column goes in after Speakers, entries move along
   const program = g.tab('Program');

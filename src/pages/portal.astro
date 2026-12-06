@@ -5,6 +5,8 @@
    from the link in their acceptance email. It shows what the organizers still
    need from them and lets them add it: a headshot, a short bio, slides or a
    poster, and a link to register.
+   Someone the organizers invited opens the same page from their invitation
+   email and first answers it with Yes or No. A yes shows the steps right away.
 
    Nothing here is filled in at build time: src/scripts/portal.js asks the
    ASTRA Workshop script (the forms endpoint in site.yaml) for the person's
@@ -15,6 +17,8 @@
 import Page from '../layouts/Page.astro';
 import Icon from '../components/Icon.astro';
 import { site, upcoming, contacts } from '../lib/data.js';
+
+const venue = [upcoming.venue, upcoming.location].filter(Boolean).join(', ');
 
 const steps = [
   { key: 'headshot', title: 'Headshot', text: 'Any clear photo of you. It is cropped to a square for the program and the website.' },
@@ -44,6 +48,40 @@ const steps = [
           <span class="muted" data-problem-text></span>
         </div>
         <button class="btn btn-outline btn-sm" type="button" data-retry hidden>Try Again</button>
+      </div>
+
+      <!-- An invitation waiting for a yes or no -->
+      <section class="portal-invite" aria-labelledby="invite-title" data-invite hidden>
+        <figure class="portal-invite-note" data-invite-note hidden>
+          <blockquote><p data-invite-note-text></p></blockquote>
+          <figcaption class="small muted">A note from the organizers</figcaption>
+        </figure>
+        <dl class="facts">
+          <div><dt>Your part</dt><dd data-invite-part></dd></div>
+          <div data-invite-fact data-year={upcoming.year}><dt>Dates</dt><dd>{upcoming.dates}</dd></div>
+          <div data-invite-fact data-year={upcoming.year}><dt>Venue</dt><dd>{venue}</dd></div>
+        </dl>
+        <p class="muted" data-invite-asks></p>
+        <form class="form portal-answer" data-answer novalidate>
+          <h2 class="h3" id="invite-title" tabindex="-1">Can you take part?</h2>
+          <div class="field">
+            <label for="answer-message">Anything you would like the organizers to know? (optional)</label>
+            <textarea class="input" id="answer-message" name="message" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="cluster">
+            <button class="btn btn-primary" type="submit" name="answer" value="yes">Yes, I’ll Take Part</button>
+            <button class="btn btn-outline" type="submit" name="answer" value="no">No, I Can’t Make It</button>
+          </div>
+          <p class="file-error" role="alert" data-error></p>
+        </form>
+      </section>
+
+      <!-- After a no -->
+      <div class="notice portal-declined" data-declined hidden>
+        <div class="notice-text">
+          <strong>Thank you for letting us know.</strong>
+          <span class="muted">We’re sorry you can’t take part this time, and we hope to see you at a future ASTRA Workshop. If you change your mind, reply to your invitation email.</span>
+        </div>
       </div>
 
       <div class="stack-lg" data-ready hidden>

@@ -1,6 +1,7 @@
 /* =============================================================================
    Speaker portal (src/pages/portal.astro)
    · Reads the personal code after the # in the address.
+   · Someone invited answers Yes or No first; a yes brings up the steps below.
    · Asks the ASTRA Workshop script what this person still needs to send.
    · Headshots are cropped to a square in the browser, then sent as a JPG.
    · Files go up in pieces, so large slide decks work and a progress bar can
@@ -22,6 +23,7 @@ function start(root) {
   let state = null;
   let bioDirty = false;
   let wasComplete = null;
+  let saidYes = false;
 
   // ---------------------------------------------------------------- talking to the script
   class PortalError extends Error {}
@@ -87,11 +89,11 @@ function start(root) {
   $('[data-retry]').addEventListener('click', load);
 
   if (!endpoint) {
-    showProblem('The speaker portal is not open yet.', 'It opens when acceptances are sent. Use the link in your acceptance email.', false);
+    showProblem('The speaker portal is not open yet.', 'It opens when the organizers send acceptances and invitations. Use the link in your email from them.', false);
     return;
   }
   if (!token) {
-    showProblem('Open this page from your email.', 'Use the personal link in your acceptance email. It ends with a code after the # sign.', false);
+    showProblem('Open this page from your email.', 'Use the personal link in your email from the organizers. It ends with a code after the # sign.', false);
     return;
   }
   // Someone pastes a second link into the same tab
@@ -108,18 +110,29 @@ function start(root) {
     step.classList.toggle('is-done', done);
   }
 
-  function render(data) {
-    state = data;
-    const roleText = { Talk: 'give a talk', Poster: 'present a poster', Panelist: 'join a panel', Keynote: 'give a keynote' }[data.role] || 'take part';
-    $('[data-kicker]').textContent = 'ASTRA ' + data.year + ' · Speaker Portal';
+  const roleTextOf = (data) => ({ Talk: 'give a talk', Poster: 'present a poster', Panelist: 'join a panel', Keynote: 'give a keynote' }[data.role] || 'take part');
+
+  function renderHeader(data, kicker) {
+    $('[data-kicker]').textContent = 'ASTRA ' + data.year + ' · ' + kicker;
     $('[data-heading]').textContent = 'Hi ' + data.firstName + '.';
-    document.title = 'Speaker Portal · ASTRA ' + data.year;
+    document.title = kicker + ' · ASTRA ' + data.year;
     $('[data-intro]').hidden = false;
-    $('[data-intro]').textContent = 'You are confirmed to ' + roleText + ' at ASTRA ' + data.year + '.'
-      + (data.complete ? '' : ' Please add what is listed below' + (data.deadline ? ' by ' + data.deadline : '') + '.');
     const title = $('[data-title]');
     title.textContent = data.title ? '“' + data.title + '”' : '';
     title.hidden = !data.title;
+  }
+
+  function render(data) {
+    state = data;
+    if (data.stage === 'invited' || data.stage === 'declined') {
+      renderInvitation(data);
+      return;
+    }
+    $('[data-invite]').hidden = true;
+    $('[data-declined]').hidden = true;
+    renderHeader(data, 'Speaker Portal');
+    $('[data-intro]').textContent = (saidYes ? 'Thank you for saying yes! ' : '') + 'You are confirmed to ' + roleTextOf(data) + ' at ASTRA ' + data.year + '.'
+      + (data.complete ? '' : ' Please add what is listed below' + (data.deadline ? ' by ' + data.deadline : '') + '.');
 
     // Steps in order, numbered
     const shown = data.items.map((item) => item.key);
@@ -163,6 +176,69 @@ function start(root) {
     }
     wasComplete = data.complete;
   }
+
+  // ---------------------------------------------------------------- invitation
+  const ASKS = { headshot: 'a headshot', bio: 'a short bio', slides: 'your slides', poster: 'your poster as a PDF' };
+
+  const joinWords = (words) => (words.length > 1 ? words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1] : words[0] || '');
+
+  function renderInvitation(data) {
+    const invited = data.stage === 'invited';
+    renderHeader(data, 'Invitation');
+    $('[data-intro]').textContent = invited
+      ? 'You’re invited to ' + roleTextOf(data) + ' at ASTRA ' + data.year + '.'
+      : 'You told us you can’t take part in ASTRA ' + data.year + '.';
+    $('[data-ready]').hidden = true;
+    $('[data-problem]').hidden = true;
+    $('[data-invite]').hidden = !invited;
+    $('[data-declined]').hidden = invited;
+    if (!invited) return;
+
+    const note = $('[data-invite-note]');
+    $('[data-invite-note-text]').textContent = data.note || '';
+    note.hidden = !data.note;
+    const part = roleTextOf(data);
+    $('[data-invite-part]').textContent = part.charAt(0).toUpperCase() + part.slice(1) + (data.title ? ': “' + data.title + '”' : '');
+    // The dates and venue on this page are for the next workshop; leave them out for any other year
+    root.querySelectorAll('[data-invite-fact]').forEach((fact) => { fact.hidden = fact.dataset.year !== String(data.year); });
+    const asks = joinWords(data.items.filter((item) => item.required).map((item) => ASKS[item.key] || item.label.toLowerCase()));
+    const register = data.registration && data.registration.required;
+    $('[data-invite-asks]').textContent = asks
+      ? 'If you say yes, this page will then ask you for ' + asks + (register ? ', and to register for the workshop' : '') + '.'
+      : register ? 'If you say yes, this page will then ask you to register for the workshop.' : 'If you say yes, we will be in touch with the details.';
+  }
+
+  const answerForm = $('[data-answer]');
+  let lastPressed = null;
+  answerForm.querySelectorAll('button[type="submit"]').forEach((button) => {
+    button.addEventListener('click', () => { lastPressed = button; });
+  });
+  answerForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.submitter || lastPressed;
+    const answer = button ? button.value : '';
+    if ((answer !== 'yes' && answer !== 'no') || answerForm.getAttribute('aria-busy') === 'true') return;
+    const buttons = answerForm.querySelectorAll('button[type="submit"]');
+    const error = $('[data-error]', answerForm);
+    const label = button.textContent;
+    error.textContent = '';
+    answerForm.setAttribute('aria-busy', 'true');
+    buttons.forEach((b) => b.setAttribute('aria-disabled', 'true'));
+    button.textContent = 'Sending…';
+    try {
+      const data = await sendWithRetry({ action: 'answer', answer, message: answerForm.elements.message.value.trim() });
+      saidYes = answer === 'yes';
+      render(data);
+      $('[data-heading]').focus();
+      say(saidYes ? 'Thank you for saying yes. Your next steps are below.' : 'Thank you for letting us know.');
+    } catch (problem) {
+      error.textContent = problemText(problem);
+    } finally {
+      answerForm.removeAttribute('aria-busy');
+      buttons.forEach((b) => b.removeAttribute('aria-disabled'));
+      button.textContent = label;
+    }
+  });
 
   // ---------------------------------------------------------------- program slot
   // Filled when the organizers publish the working or final program

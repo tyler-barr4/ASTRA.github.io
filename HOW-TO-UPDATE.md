@@ -401,8 +401,11 @@ While `endpoint` is empty, a completed form opens the visitor's email app,
 with the message filled in and addressed to the organizers, and the portal
 says it is not open yet.
 
-Day-to-day work (accepting abstracts, adding invited speakers, checking who is
-missing what) happens in the Sheet; its Start here tab walks through it.
+Day-to-day work (accepting abstracts, inviting speakers and panelists, checking
+who is missing what) happens in the Sheet; its Start here tab walks through it.
+To invite someone, type their name and email in a new row of Participants, pick
+the Role and tick **Invite**; they answer Yes or No on their own page. See
+[Inviting someone](google-apps-script/README.md#inviting-someone).
 
 The program is made in the Sheet too: fill in its **Program** tab and tick
 **Publish working program** (marked as still changing) or **Publish final

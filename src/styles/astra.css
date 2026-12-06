@@ -860,6 +860,15 @@ select.input { appearance: none; padding-right: 42px; background-image: url("dat
 .consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--navy-900); }
 .hint.is-over { color: var(--error); font-weight: 600; }
 .portal-help { max-width: 68ch; }
+.portal-invite { display: grid; gap: 24px; padding: clamp(20px, 3vw, 30px); background: var(--paper); border: 1px solid var(--rule-strong); border-top: 3px solid var(--amber); border-radius: var(--radius); }
+.portal-invite-note { display: grid; gap: 8px; padding-left: 18px; border-left: 3px solid var(--amber); }
+.portal-invite-note blockquote { font-family: var(--font-display); font-weight: 500; font-size: clamp(17px, 1.5vw, 19px); line-height: 1.5; color: var(--ink-c); max-width: 60ch; overflow-wrap: anywhere; }
+.portal-invite .facts { border-top: 1px solid var(--line); }
+.portal-answer { padding-top: 24px; border-top: 1px solid var(--line); }
+.portal-answer .h3:focus { outline: none; }
+.portal-answer .h3:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.portal-answer .input { max-width: 62ch; }
+@media (max-width: 560px) { .portal-answer .cluster .btn { flex: 1 1 100%; } }
 .portal [data-register][hidden] { display: none; }
 
 /* 13 Archive theme -------------------------------------------------------- */

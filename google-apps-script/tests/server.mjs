@@ -2,7 +2,8 @@
 // It runs Code.gs against the stand-in Google services and answers like the real one.
 //   node google-apps-script/tests/server.mjs [port]
 // Then build the site with this address as the forms endpoint (http://127.0.0.1:<port>/exec).
-// It prints a portal code for a talk, a poster, a panelist and a keynote.
+// It prints a portal code for a talk, a poster, a panelist and a keynote, and for two
+// people who were invited and have not answered yet ("Invited Keynote", "Invited Panelist").
 import http from 'node:http';
 import { makeGoogle } from './google.mjs';
 
@@ -23,11 +24,20 @@ g.edit('Participants', 5, 'Name', 'Katherine Johnson');
 g.edit('Participants', 5, 'Email', 'katherine@example.org');
 g.edit('Participants', 5, 'Role', 'Keynote');
 [2, 3, 4, 5].forEach((row) => g.edit('Participants', row, 'Accept', true));
+// Invited, waiting for their answer
+g.edit('Participants', 6, 'Name', 'Sally Ride');
+g.edit('Participants', 6, 'Email', 'sally@example.org');
+g.edit('Participants', 6, 'Role', 'Keynote');
+g.edit('Participants', 6, 'Invitation note', 'We would be honored if you opened the second day with a keynote on human spaceflight.');
+g.edit('Participants', 7, 'Name', 'Mary Jackson');
+g.edit('Participants', 7, 'Email', 'mary@example.org');
+g.edit('Participants', 7, 'Role', 'Panelist');
+[6, 7].forEach((row) => g.edit('Participants', row, 'Invite', true));
 g.advance(11);
 g.call('runChecks');
 
 const tokens = {};
-g.people().forEach((row) => { tokens[row.Role] = row.Token; });
+g.people().forEach((row) => { tokens[(row.Status === 'Invited' ? 'Invited ' : '') + row.Role] = row.Token; });
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
