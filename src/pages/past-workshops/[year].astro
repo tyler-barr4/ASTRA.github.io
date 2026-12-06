@@ -11,7 +11,7 @@ import Page from '../../layouts/Page.astro';
 import Plate from '../../components/Plate.astro';
 import Icon from '../../components/Icon.astro';
 import SponsorTiers from '../../components/SponsorTiers.astro';
-import { upcoming, pastEditions, link, eventLabel } from '../../lib/data.js';
+import { site, upcoming, pastEditions, link, eventLabel } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return pastEditions.map((edition) => ({ params: { year: String(edition.year) }, props: { edition } }));
@@ -182,6 +182,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
             <div class="stack" style="gap: 10px;">
               <h2 class="h2">Recordings</h2>
               {edition.recordings.length === 0 && edition.recordingsNote && <p class="body">{edition.recordingsNote}</p>}
+              {site.youtube && <a class="arrow-link" href={site.youtube}>ASTRA on YouTube <Icon name="external" /></a>}
             </div>
             <div class="cols-3">
               {edition.recordings.length > 0
