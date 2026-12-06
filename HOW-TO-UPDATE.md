@@ -300,30 +300,40 @@ After ASTRA 2027 takes place, the 2027 pages move to the archive and 2028
 becomes the next workshop. Exactly one year can be `status: upcoming` at a
 time.
 
-1. **Create the 2028 file.** Open `src/data/editions/2027.yaml`, copy all of
-   it, then in the `src/data/editions/` folder click **Add file > Create new
-   file**, name it `2028.yaml` and paste. Change `year: 2027` to `year: 2028`,
-   reset the details to "To be announced", set `abstracts: open: false`, and
-   clear the prices and `checkout_embed`. Change the notes at the top that
-   mention 2027.
-2. **Archive 2027.** In `2027.yaml`, change `status: upcoming` to
-   `status: past`, then add the archive parts. The easiest way is to copy
-   these sections from `2026.yaml` and edit them: `theme_line`, `location`,
-   `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `news`, `photos`,
-   `program` (with `timezone` and `days`), `speakers`, `panels` (each with
-   its `panelists` as "Name, Organization" and a `moderator`),
-   `recordings_note`, `recordings` and `sponsors`. The abstracts, registration
-   and sponsorship sections can stay; they are ignored for past years.
-   If the 2027 program was published from the Sheet ("Update website"), the
-   archive uses it, with the speakers' photos, so skip `program`, `speakers`
-   and `panels`.
-3. **Update the announcement bar** in `site.yaml` (`bold: ASTRA 2028`,
-   `link: /2028/`).
+**The quick way: the Sheet's Archive box.** In the 2027 Google Sheet, tick
+**Archive this year** on the Start here tab, then tick it again within 10
+minutes to confirm. That changes `2027.yaml` to `status: past`, makes
+`2028.yaml` from `src/data/templates/next-year.yaml`, points the
+announcement bar at ASTRA 2028, and makes the 2028 Drive folder and Sheet.
+[google-apps-script/README.md](google-apps-script/README.md#archive-this-year)
+has the details. To change how every new year's file starts, edit the
+template.
+
+**Then add the archive parts by hand.** In `2027.yaml`, the easiest way is
+to copy these sections from `2026.yaml` and edit them: `theme_line`,
+`location`, `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `news`,
+`photos`, `recordings_note`, `recordings` and `sponsors`. If the 2027 program
+was published from the Sheet, the archive already shows it with the speakers'
+photos and the posters, so skip `program`, `speakers` and `panels`;
+otherwise copy those too (`program` with `timezone` and `days`, and `panels`
+each with its `panelists` as "Name, Organization" and a `moderator`). The
+abstracts, registration and sponsorship sections can stay; they are ignored
+for past years. Fill in 2028's dates and venue in `2028.yaml` as they are
+confirmed (sections 4 to 6).
 
 Everything else updates by itself: the menus, the Home page, the About
 timeline, the Past Workshops page and the Sponsorship page's past sponsors.
-
 The 2027 pages move from `/2027/` to `/past-workshops/2027/`.
+
+**Without the Sheet**, do the same by hand:
+
+1. **Create the 2028 file.** Copy `src/data/templates/next-year.yaml` to
+   `src/data/editions/2028.yaml`, delete the lines that start with `#!`, and
+   replace every `{{year}}` with `2028`.
+2. **Archive 2027.** In `2027.yaml`, change `status: upcoming` to
+   `status: past`, then add the archive parts as above.
+3. **Update the announcement bar** in `site.yaml` (`bold: ASTRA 2028`,
+   `link: /2028/`).
 
 If you commit these steps one at a time, the build in between will fail
 because two years (or none) are "upcoming". That's fine: the live site keeps
@@ -352,10 +362,11 @@ Day-to-day work (accepting abstracts, adding invited speakers, checking who is
 missing what) happens in the Sheet; its Start here tab walks through it.
 
 The program is made in the Sheet too: fill in its **Program** tab and tick
-**Update website**. That creates the next workshop's Program page
-(`/2027/program/`) with the schedule, speakers, panels and posters, and adds
-it to the menus. It needs a GitHub key saved in the script once; see
-[Update website](google-apps-script/README.md#update-website).
+**Publish working program** (marked as still changing) or **Publish final
+program**. That creates the next workshop's Program page (`/2027/program/`)
+with the schedule, speakers, panels and posters, and adds it to the menus. It
+needs a GitHub key saved in the script once; see
+[Publishing the program](google-apps-script/README.md#publishing-the-program).
 
 ## 12. Use a custom domain
 

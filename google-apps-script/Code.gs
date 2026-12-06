@@ -38,10 +38,11 @@ const TAB = {
   program: 'Program',
 };
 
-// Where "Update website" publishes the program. The key is a GitHub token saved by an
+// Where the program and "Archive this year" change the website. The key is a GitHub token saved by an
 // organizer in Project Settings > Script properties as GITHUB_TOKEN, never in the Sheet.
 const GITHUB_REPO = 'tyler-barr4/ASTRA.github.io';
 const GITHUB_BRANCH = 'main';
+const NEEDS_KEY = 'Needs the GitHub key first: see "The GitHub key" in google-apps-script/README.md in the website repository.';
 // Name on the website changes it makes (the repository owner's GitHub identity)
 const GITHUB_AUTHOR = { name: 'Tyler Barr', email: '235971253+tyler-barr4@users.noreply.github.com' };
 
@@ -744,7 +745,7 @@ function runChecks() {
   if (!lock.tryLock(20000)) return;
   try {
     const ctx = context_();
-    addProgramParts_(ctx);
+    addNewParts_(ctx);
     if (!runPendingActions_(ctx)) checkAll_(ctx);
   } finally {
     lock.releaseLock();
@@ -799,8 +800,21 @@ const ACTIONS = {
     const sent = sendReminders_(ctx);
     return 'Sent ' + sent + ' reminder' + (sent === 1 ? '' : 's') + ' at ' + Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a') + (ctx.mailError ? '. Problem: ' + ctx.mailError : '');
   },
-  'Update website': (ctx) => publishWebsite_(ctx),
+  'Publish working program': (ctx) => publishWebsite_(ctx, 'working'),
+  'Publish final program': (ctx) => publishWebsite_(ctx, 'final'),
+  'Archive this year': (ctx) => archiveYear_(ctx),
 };
+
+// The Start here action boxes, in order: [label, what it does]
+function actionRows_(year) {
+  return [
+    ['Check everything now', 'Runs by itself every few minutes. Tick to run it right away.'],
+    ['Send reminders now', 'Emails everyone accepted who still has something missing (at most once a day each).'],
+    ['Publish working program', 'Puts the Program tab on the website as the working program, marked as still changing, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.'],
+    ['Publish final program', 'The same, marked as the final program. Tick again after any late change.'],
+    ['Archive this year', 'After the workshop: moves ASTRA ' + year + ' to Past Workshops on the website and starts ASTRA ' + (year + 1) + ' with a new Drive folder and a blank Sheet. Tick, then tick again within ' + ARCHIVE_CONFIRM_MINUTES + ' minutes to confirm.'],
+  ];
+}
 
 // Runs every ticked action box on the Start here tab, writes its result and unticks it.
 // Called on any edit of that tab and by the timer: when edits come quickly, Google can
@@ -1125,8 +1139,9 @@ function finishUpload_(up, fileId) {
 }
 
 // ---------------------------------------------------------------------------
-//  Program: the Program tab, and "Update website" publishing it with speakers'
-//  photos and bios to the website (a data file and photos committed to GitHub)
+//  Program: the Program tab, and "Publish working program" / "Publish final program"
+//  putting it on the website with speakers' photos and bios (a data file and photos
+//  committed to GitHub)
 // ---------------------------------------------------------------------------
 
 // [key, header, width, note]
@@ -1143,10 +1158,9 @@ const PROGRAM_COLUMNS = [
 ];
 const SESSION_KINDS = ['Keynote', 'Talk', 'Featured Talk', 'Panel', 'Poster Session', 'Fireside Chat', 'Technical Session', 'Career Session', 'Session', 'Break'];
 
-const PROGRAM_ACTION = ['Update website', false, 'Publishes the Program tab to the website, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.', ''];
-
-// The Program tab and the "Update website" box, added to a Sheet made before they existed
-function addProgramParts_(ctx) {
+// Parts added after a Sheet was made: the Program tab, and any missing action boxes
+// on Start here (the old "Update website" box becomes "Publish working program")
+function addNewParts_(ctx) {
   if (!ctx.book.getSheetByName(TAB.program)) {
     const people = ctx.book.getSheetByName(TAB.people);
     const at = people ? ctx.book.getSheets().map((sheet) => sheet.getName()).indexOf(TAB.people) + 1 : ctx.book.getNumSheets();
@@ -1155,15 +1169,25 @@ function addProgramParts_(ctx) {
   const start = ctx.book.getSheetByName(TAB.start);
   if (!start || start.getLastRow() < 1) return;
   const labels = start.getRange(1, 1, start.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
-  if (labels.indexOf(PROGRAM_ACTION[0]) !== -1) return;
-  const after = labels.lastIndexOf('Send reminders now');
-  if (after === -1) return;
-  const row = after + 2;
-  if (row <= start.getLastRow()) start.insertRowsBefore(row, 1);
-  start.getRange(row, 1, 1, 4).setValues([PROGRAM_ACTION]);
-  start.getRange(row, 1).setFontWeight('bold');
-  start.getRange(row, 2).insertCheckboxes();
-  start.getRange(row, 3, 1, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
+  const rows = actionRows_(ctx.year);
+  const renamed = labels.indexOf('Update website');
+  if (renamed !== -1 && labels.indexOf(rows[2][0]) === -1) {
+    start.getRange(renamed + 1, 1).setValue(rows[2][0]);
+    start.getRange(renamed + 1, 3).setValue(rows[2][1]);
+    labels[renamed] = rows[2][0];
+  }
+  rows.forEach((action, i) => {
+    if (i === 0 || labels.indexOf(action[0]) !== -1) return;
+    const after = labels.indexOf(rows[i - 1][0]);
+    if (after === -1) return;
+    const row = after + 2;
+    if (row <= start.getLastRow()) start.insertRowsBefore(row, 1);
+    start.getRange(row, 1, 1, 4).setValues([[action[0], false, action[1], '']]);
+    start.getRange(row, 1).setFontWeight('bold').setFontColor('#000000').setBackground(null);
+    start.getRange(row, 2).insertCheckboxes();
+    start.getRange(row, 3, 1, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top').setBackground(null);
+    labels.splice(after + 1, 0, action[0]);
+  });
 }
 
 function buildProgramTab_(sheet) {
@@ -1315,22 +1339,24 @@ function headshotFile_(row) {
   }
 }
 
-// "Update website": the program data file and photos, in one commit to the website
-function publishWebsite_(ctx) {
+// "Publish working program" / "Publish final program": the program data file and
+// photos, in one commit to the website. stage is 'working' or 'final'.
+function publishWebsite_(ctx, stage) {
   const token = ctx.props.getProperty('GITHUB_TOKEN');
-  if (!token) return 'Needs the GitHub key first: see "Update website" in the README of the website repository.';
+  if (!token) return NEEDS_KEY;
   const data = programData_(ctx);
   const photoDir = 'src/assets/speakers/' + ctx.year + '/';
   const files = {};
   Object.keys(data.photos).forEach((name) => { files[photoDir + name] = data.photos[name].getBlob().getBytes(); });
-  const json = { year: ctx.year, timezone: data.timezone, days: data.days, speakers: data.speakers, posters: data.posters };
-  files['src/data/program/' + ctx.year + '.json'] = Utilities.newBlob('').setDataFromString(JSON.stringify(json, null, 2) + '\n', 'UTF-8').getBytes();
-  const changed = commitFiles_(token, files, photoDir, 'Update the ' + ctx.year + ' program');
+  const json = { year: ctx.year, stage: stage, timezone: data.timezone, days: data.days, speakers: data.speakers, posters: data.posters };
+  files['src/data/program/' + ctx.year + '.json'] = textBytes_(JSON.stringify(json, null, 2) + '\n');
+  const message = stage === 'final' ? 'Publish the ' + ctx.year + ' final program' : 'Update the ' + ctx.year + ' working program';
+  const changed = commitFiles_(token, files, photoDir, message);
   const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
   const sessions = data.days.reduce((sum, day) => sum + day.sessions.length, 0);
-  if (!changed) return 'Checked at ' + when + '. The website already shows this program.';
+  if (!changed) return 'Checked at ' + when + '. The website already shows this ' + stage + ' program.';
   if (!sessions) return 'Published at ' + when + ': the Program tab is empty, so the website hides its Program page in about 2 minutes.';
-  return 'Published at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.';
+  return 'Published the ' + stage + ' program at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.';
 }
 
 function github_(token, method, path, body) {
@@ -1355,6 +1381,27 @@ function github_(token, method, path, body) {
   return text ? JSON.parse(text) : {};
 }
 
+// The text of files in the website repository, by path (null for a file that is not there)
+function repoTexts_(token, paths) {
+  const ref = github_(token, 'get', '/git/ref/heads/' + GITHUB_BRANCH);
+  const commit = github_(token, 'get', '/git/commits/' + ref.object.sha);
+  const tree = github_(token, 'get', '/git/trees/' + commit.tree.sha + '?recursive=1');
+  const shas = {};
+  tree.tree.forEach((item) => { if (item.type === 'blob') shas[item.path] = item.sha; });
+  const out = {};
+  paths.forEach((path) => {
+    if (!shas[path]) {
+      out[path] = null;
+      return;
+    }
+    const blob = github_(token, 'get', '/git/blobs/' + shas[path]);
+    out[path] = Utilities.newBlob(Utilities.base64Decode(String(blob.content).replace(/\s+/g, ''))).getDataAsString('UTF-8');
+  });
+  return out;
+}
+
+const textBytes_ = (text) => Utilities.newBlob('').setDataFromString(text, 'UTF-8').getBytes();
+
 // Git's name for a file's content, to skip files that have not changed
 function gitBlobSha_(bytes) {
   const header = Utilities.newBlob('').setDataFromString('blob ' + bytes.length + '\u0000', 'UTF-8').getBytes();
@@ -1378,13 +1425,127 @@ function commitFiles_(token, files, ownedDir, message) {
     entries.push({ path: path, mode: '100644', type: 'blob', sha: blob.sha });
   });
   Object.keys(existing).forEach((path) => {
-    if (path.indexOf(ownedDir) === 0 && !files[path]) entries.push({ path: path, mode: '100644', type: 'blob', sha: null });
+    if (ownedDir && path.indexOf(ownedDir) === 0 && !files[path]) entries.push({ path: path, mode: '100644', type: 'blob', sha: null });
   });
   if (!entries.length) return false;
   const made = github_(token, 'post', '/git/trees', { base_tree: commit.tree.sha, tree: entries });
   const next = github_(token, 'post', '/git/commits', { message: message, tree: made.sha, parents: [head], author: GITHUB_AUTHOR, committer: GITHUB_AUTHOR });
   github_(token, 'patch', '/git/refs/heads/' + GITHUB_BRANCH, { sha: next.sha });
   return true;
+}
+
+// ---------------------------------------------------------------------------
+//  Archive this year: next year's folder and Sheet, and the website moves on
+// ---------------------------------------------------------------------------
+
+const ARCHIVE_CONFIRM_MINUTES = 10;
+// New-year data file for the website, with {{year}} where the year goes
+const NEXT_YEAR_TEMPLATE = 'src/data/templates/next-year.yaml';
+// Settings that belong to one year and are not copied to the next Sheet
+const YEARLY_SETTINGS = ['Year', 'Upload deadline', 'Registration page'];
+
+function archiveYear_(ctx) {
+  const year = ctx.year;
+  const next = year + 1;
+  const token = ctx.props.getProperty('GITHUB_TOKEN');
+  if (!token) return NEEDS_KEY;
+  const asked = Number(ctx.props.getProperty('ARCHIVE_ASKED_AT') || 0);
+  if (!asked || ctx.now.getTime() - asked > ARCHIVE_CONFIRM_MINUTES * 60000) {
+    ctx.props.setProperty('ARCHIVE_ASKED_AT', String(ctx.now.getTime()));
+    return 'Nothing changed yet. To confirm, tick it again within ' + ARCHIVE_CONFIRM_MINUTES + ' minutes. That moves ASTRA ' + year + ' to Past Workshops on the website, makes the ASTRA ' + next + ' folder and Sheet, and sends new abstracts, messages and portal visits to them. This Sheet and the ' + year + ' files stay as they are.';
+  }
+  ctx.props.deleteProperty('ARCHIVE_ASKED_AT');
+
+  // 1. Work out the website changes first, so a problem stops everything before anything changes
+  const paths = {
+    edition: 'src/data/editions/' + year + '.yaml',
+    next: 'src/data/editions/' + next + '.yaml',
+    template: NEXT_YEAR_TEMPLATE,
+    site: 'src/data/site.yaml',
+  };
+  const texts = repoTexts_(token, Object.keys(paths).map((key) => paths[key]));
+  const changes = archiveFiles_({ edition: texts[paths.edition], next: texts[paths.next], template: texts[paths.template], site: texts[paths.site] }, year, next);
+
+  // 2. Next year's folder and Sheet, with this year's email wording and settings
+  const made = buildYear_(next, DriveApp.getFolderById(ctx.props.getProperty('SERIES_ID')));
+  const book = SpreadsheetApp.openById(made.sheetId);
+  if (made.created) carryOver_(ctx.book, book);
+
+  // 3. The website: this year becomes a past workshop, next year the upcoming one
+  const files = {};
+  Object.keys(changes).forEach((key) => { files[paths[key]] = textBytes_(changes[key]); });
+  commitFiles_(token, files, '', 'Archive ASTRA ' + year + ' and start ASTRA ' + next);
+
+  // 4. The forms, the portal, the timer and the edit trigger switch to the new Sheet
+  ctx.props.setProperties({
+    YEAR: String(next), SHEET_ID: made.sheetId, FOLDER_ID: made.folderId, SPEAKERS_ID: made.speakersId,
+    PREVIOUS_SHEET_ID: ctx.book.getId(),
+  });
+  installTriggers_();
+
+  // 5. This Sheet says where things went
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, yyyy');
+  const start = ctx.book.getSheetByName(TAB.start);
+  if (start) {
+    start.getRange(1, 1).setValue('ASTRA ' + year + ' Workshop Sheet (archived)');
+    start.getRange(2, 1).setValue('Archived on ' + when + '. Abstracts, messages and the portal now use the ASTRA ' + next + ' Sheet: ' + book.getUrl())
+      .setFontColor('#8A5A00').setFontWeight('bold').setWrap(true);
+  }
+  return 'Done on ' + when + '. ASTRA ' + year + ' moves to Past Workshops on the website in about 2 minutes. The ASTRA ' + next + ' Sheet is in Drive > ' + SERIES_FOLDER + ' > ASTRA Workshop ' + next + ': ' + book.getUrl();
+}
+
+// The website's data files after archiving: { edition, next, site } with only the files that change.
+// texts holds the current files (next is null when that year's file does not exist yet).
+function archiveFiles_(texts, year, next) {
+  const out = {};
+  const edition = texts.edition;
+  if (edition === null) throw UserError_('The website has no src/data/editions/' + year + '.yaml, so nothing was changed.');
+  const upcoming = /^status:[ \t]*["']?upcoming["']?[ \t]*(#.*)?$/m;
+  if (upcoming.test(edition)) {
+    out.edition = edition
+      .replace(upcoming, 'status: past')
+      .replace(/^(#\s+ASTRA \d{4}) · the next workshop\s*$/m, '$1 · past workshop');
+  } else if (!/^status:[ \t]*["']?past["']?/m.test(edition)) {
+    throw UserError_('src/data/editions/' + year + '.yaml has no "status: upcoming" line, so nothing was changed.');
+  }
+  if (texts.next === null) {
+    if (texts.template === null) throw UserError_('The website has no ' + NEXT_YEAR_TEMPLATE + ', so nothing was changed.');
+    out.next = texts.template.replace(/^#!.*(\r?\n|$)/gm, '').replace(/\{\{year\}\}/g, String(next));
+  }
+  const site = texts.site || '';
+  const block = /^announcement:[ \t]*\r?\n((?:[ \t]+[^\n]*(?:\r?\n|$))+)/m.exec(site);
+  if (!block) throw UserError_('src/data/site.yaml has no "announcement:" section, so nothing was changed.');
+  const lines = block[1]
+    .replace(/^([ \t]+bold:[ \t]*).*$/m, '$1ASTRA ' + next)
+    .replace(/^([ \t]+text:[ \t]*).*$/m, '$1is in planning. Dates and venue to be announced.')
+    .replace(/^([ \t]+link:[ \t]*).*$/m, '$1/' + next + '/');
+  if (lines !== block[1]) out.site = site.slice(0, block.index) + 'announcement:\n' + lines + site.slice(block.index + block[0].length);
+  return out;
+}
+
+// The next year's Sheet starts with this year's email wording and settings
+function carryOver_(from, to) {
+  const copyTab = (name, keep) => {
+    const source = from.getSheetByName(name);
+    const target = to.getSheetByName(name);
+    if (!source || !target || source.getLastRow() < 2 || target.getLastRow() < 2) return;
+    const wanted = {};
+    source.getRange(2, 1, source.getLastRow() - 1, 3).getValues().forEach((line) => {
+      if (has_(line[0])) wanted[String(line[0]).trim()] = line;
+    });
+    const range = target.getRange(2, 1, target.getLastRow() - 1, 3);
+    const values = range.getValues();
+    values.forEach((line) => {
+      const label = String(line[0]).trim();
+      if (wanted[label] && keep(label)) {
+        line[1] = wanted[label][1];
+        if (name === TAB.emails) line[2] = wanted[label][2];
+      }
+    });
+    range.setValues(values);
+  };
+  copyTab(TAB.emails, () => true);
+  copyTab(TAB.settings, (label) => YEARLY_SETTINGS.indexOf(label) === -1);
 }
 
 // ---------------------------------------------------------------------------
@@ -1441,14 +1602,15 @@ function buildYear_(year, series) {
   const sheetName = 'ASTRA ' + year + ' Workshop Sheet';
   const existing = folder.getFilesByName(sheetName);
   let book;
-  if (existing.hasNext()) {
-    book = SpreadsheetApp.openById(existing.next().getId());
+  const created = !existing.hasNext();
+  if (!created) {
+    book = SpreadsheetApp.openById(folder.getFilesByName(sheetName).next().getId());
   } else {
     book = SpreadsheetApp.create(sheetName);
     DriveApp.getFileById(book.getId()).moveTo(folder);
     buildSheet_(book, year);
   }
-  return { sheetId: book.getId(), folderId: folder.getId(), speakersId: speakers.getId() };
+  return { sheetId: book.getId(), folderId: folder.getId(), speakersId: speakers.getId(), created: created };
 }
 
 function buildSheet_(book, year) {
@@ -1535,28 +1697,28 @@ function buildStartTab_(sheet, year) {
     ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
     ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],
     ['7. Change the email wording in the Emails tab, and the deadline and options in Settings.', '', '', ''],
-    ['8. Build the schedule in the Program tab, then tick Update website to publish it with the speakers\' photos and bios.', '', '', ''],
+    ['8. Build the schedule in the Program tab. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled.', '', '', ''],
+    ['9. After the workshop, tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.', '', '', ''],
     ['', '', '', ''],
     ['Actions', 'Tick', 'What it does', 'Last result'],
-    ['Check everything now', false, 'Runs by itself every few minutes. Tick to run it right away.', ''],
-    ['Send reminders now', false, 'Emails everyone accepted who still has something missing (at most once a day each).', ''],
-    PROGRAM_ACTION,
   ];
-  sheet.getRange(1, 1, text.length, 4).setValues(text);
+  const actions = actionRows_(year).map((action) => [action[0], false, action[1], '']);
+  const header = text.length;
+  sheet.getRange(1, 1, text.length + actions.length, 4).setValues(text.concat(actions));
   sheet.getRange(1, 1).setFontSize(18).setFontWeight('bold').setFontColor('#0A1B45');
   sheet.getRange(3, 1).setFontWeight('bold').setFontColor('#0A1B45');
-  sheet.getRange(13, 1, 1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
-  sheet.getRange(14, 2, 3, 1).insertCheckboxes();
-  sheet.getRange(14, 1, 3, 1).setFontWeight('bold');
+  sheet.getRange(header, 1, 1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
+  sheet.getRange(header + 1, 2, actions.length, 1).insertCheckboxes();
+  sheet.getRange(header + 1, 1, actions.length, 1).setFontWeight('bold');
   sheet.setColumnWidth(1, 560);
   sheet.setColumnWidth(2, 60);
   sheet.setColumnWidth(3, 380);
   sheet.setColumnWidth(4, 300);
-  sheet.getRange(4, 1, 8, 1).setWrap(true).setVerticalAlignment('top');
-  sheet.getRange(14, 3, 3, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
+  sheet.getRange(4, 1, header - 5, 1).setWrap(true).setVerticalAlignment('top');
+  sheet.getRange(header + 1, 3, actions.length, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
 }
 
 // Exposed for tests run outside Google
 if (typeof module !== 'undefined') {
-  module.exports = { clean_, safe_, firstName_, personName_, nameKey_, slug_, splitNames_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
+  module.exports = { archiveFiles_, clean_, safe_, firstName_, personName_, nameKey_, slug_, splitNames_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
 }

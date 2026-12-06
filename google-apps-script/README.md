@@ -22,10 +22,14 @@ workflow behind the website:
 5. **Complete**: once someone has everything in, their Status turns green,
    the portal shows "You're all set" and they get an "All set" email.
 6. **Program**: the organizers build the schedule in the **Program** tab and
-   tick **Update website** on the Start here tab. The website's Program page
+   tick **Publish working program** on the Start here tab, then **Publish
+   final program** once it is settled. The website's Program page
    (`/2027/program/`) then shows the schedule, the speakers with their photo,
    talk and bio, the panels and every accepted poster. See
-   [Update website](#update-website) below.
+   [Publishing the program](#publishing-the-program) below.
+7. **Archive**: after the workshop, **Archive this year** moves it to Past
+   Workshops on the website and starts the next year with a new Drive folder
+   and a blank Sheet. See [Archive this year](#archive-this-year).
 
 Contact and sponsorship messages from the website land in their own tabs of the
 same Sheet.
@@ -83,7 +87,7 @@ pencil, set **Version** to **New version**, and **Deploy**. The web address
 stays the same. (A **New deployment** would make a new address, which would
 then have to go into `site.yaml`.)
 
-## Update website
+## Publishing the program
 
 ### The Program tab
 
@@ -103,12 +107,21 @@ on), **Title**, **Speakers**, **Moderator** and **Room**.
 - Posters are listed from the Participants tab (every accepted Poster), so
   they need no rows.
 
-Tick **Update website** on the Start here tab when the program is ready, and
-again after any change. The script saves the program to
-`src/data/program/<year>.json` and the photos to
-`src/assets/speakers/<year>/` in one commit, and the site rebuilds in about
-two minutes. Don't edit those files by hand: the next update replaces them.
-The Program page and its menu links appear after the first update.
+### Working or final
+
+The Start here tab has two boxes for this:
+
+- **Publish working program**: the page is called "Working Program" and says
+  at the top that sessions and times may still change. Use it as soon as a
+  first schedule is ready, and tick it again after each change.
+- **Publish final program**: the page is called "Program" and is marked
+  "Final program". Tick it again after any late change; it stays final.
+
+Either box saves the program to `src/data/program/<year>.json` and the photos
+to `src/assets/speakers/<year>/` in one commit, and the site rebuilds in about
+two minutes. Don't edit those files by hand: the next publish replaces them.
+The Program page and its menu links appear after the first publish. To take
+the page down again, empty the Program tab and tick either box.
 
 ### The GitHub key (once)
 
@@ -130,8 +143,40 @@ signed in to GitHub as the repository owner:
 
 The key stays in the script's settings, never in the Sheet. When it expires,
 GitHub sends a reminder email; make a new one the same way and replace the
-value. If the key is missing, wrong or expired, the Update website row says
-so and nothing on the site changes.
+value. If the key is missing, wrong or expired, the publish and archive rows
+say so and nothing on the site changes.
+
+## Archive this year
+
+Tick **Archive this year** on the Start here tab after the workshop. Nothing
+happens on the first tick: the row explains what will happen. Tick it again
+within 10 minutes to go ahead. Then, for ASTRA 2027:
+
+- **Website**: `src/data/editions/2027.yaml` changes to `status: past`, a new
+  `src/data/editions/2028.yaml` is made from
+  [`src/data/templates/next-year.yaml`](../src/data/templates/next-year.yaml)
+  (every detail "to be announced", abstracts closed), and the announcement
+  bar in `site.yaml` points to ASTRA 2028. That is one commit, and the site
+  rebuilds in about two minutes. ASTRA 2027 moves to
+  `/past-workshops/2027/`, keeping its published program, speaker photos and
+  posters.
+- **Drive**: a new `ASTRA Workshop 2028` folder with the same subfolders and
+  a blank **ASTRA 2028 Workshop Sheet**. The new Sheet keeps the email
+  wording from the Emails tab and the Settings, except the year, upload
+  deadline and registration page, which are set again for each year.
+- **The script** switches to the new Sheet: new abstracts, contact and
+  sponsorship messages and the timer all use it. Portal links sent for 2027
+  stop working.
+- **The 2027 Sheet** stays as it is, with a line at the top that links to the
+  2028 Sheet. All 2027 files stay in their folder.
+
+If something stops it part way (for example an expired GitHub key), the row
+says what went wrong. Fix that and tick the box twice again: it picks up where
+it stopped and does not make a second folder or Sheet.
+
+Things to add by hand afterwards, in `src/data/editions/2027.yaml`: the recap,
+stats, photos, recordings and anything else listed in
+[HOW-TO-UPDATE.md, section 10](../HOW-TO-UPDATE.md#10-start-a-new-workshop-year).
 
 ## Limits worth knowing
 

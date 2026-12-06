@@ -103,14 +103,20 @@ const tabs = [
       <div class="tab-panels">
         <!-- Program -->
         <div role="tabpanel" id="panel-program" aria-labelledby="tab-program">
-          <Schedule program={edition.program} />
+          {edition.program.days.length > 0
+            ? <Schedule program={edition.program} />
+            : <p class="body">The {edition.name} program will be added here.</p>}
         </div>
 
         <!-- Speakers and panels -->
         <div role="tabpanel" id="panel-speakers" aria-labelledby="tab-speakers" hidden="until-found">
           <div class="stack-lg" style="gap: clamp(36px, 5vw, 60px);">
+            {edition.speakers.length === 0 && edition.panels.length === 0 && (
+              <p class="body">The {edition.name} speakers will be added here.</p>
+            )}
+            {edition.speakers.length > 0 && (
             <div class="stack" style="gap: 20px;">
-              <h2 class="h2">Keynote and Featured Speakers</h2>
+              <h2 class="h2">{edition.programPublished ? 'Speakers' : 'Keynote and Featured Speakers'}</h2>
               <ul class="people" style="grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));">
                 {edition.speakers.map((person) => (
                   <li class="person">
@@ -123,15 +129,16 @@ const tabs = [
                   </li>
                 ))}
               </ul>
-              {edition.speakers.some((person) => !person.photo) && <p class="small muted">Speaker photos will be added.</p>}
+              {!edition.programPublished && edition.speakers.some((person) => !person.photo) && <p class="small muted">Speaker photos will be added.</p>}
             </div>
+            )}
             {edition.panels.length > 0 && (
               <div class="stack" style="gap: 20px;">
                 <h2 class="h2">Panels</h2>
                 <div class="cols-3">
                   {edition.panels.map((panel) => (
                     <article class="card">
-                      <span class="mono" style="color: #6A4D14;">{panel.label}</span>
+                      {panel.label && <span class="mono" style="color: #6A4D14;">{panel.label}</span>}
                       <h3 class="h3">{panel.title}</h3>
                       {panel.panelists.length > 0
                         ? (
@@ -144,6 +151,19 @@ const tabs = [
                     </article>
                   ))}
                 </div>
+              </div>
+            )}
+            {edition.posters.length > 0 && (
+              <div class="stack" style="gap: 20px;">
+                <h2 class="h2">Posters</h2>
+                <ul class="poster-list">
+                  {edition.posters.map((poster) => (
+                    <li>
+                      <strong>{poster.title}</strong>
+                      <span>{poster.org ? `${poster.name}, ${poster.org}` : poster.name}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
@@ -186,7 +206,9 @@ const tabs = [
         <div role="tabpanel" id="panel-sponsors" aria-labelledby="tab-sponsors" hidden="until-found">
           <div class="stack" style="gap: 20px;">
             <h2 class="h2">Thank You to Our {edition.year} Sponsors and Partners</h2>
-            <SponsorTiers groups={edition.sponsors} />
+            {edition.sponsors.length > 0
+              ? <SponsorTiers groups={edition.sponsors} />
+              : <p class="body">The {edition.name} sponsors and partners will be added here.</p>}
           </div>
         </div>
       </div>

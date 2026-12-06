@@ -14,7 +14,7 @@ const editionTexts = import.meta.glob('../data/editions/*.yaml', {
   eager: true,
 });
 
-// Programs published from the yearly Google Sheet ("Update website"): one file per year,
+// Programs published from the yearly Google Sheet ("Publish working/final program"): one file per year,
 // with the speakers' photos in src/assets/speakers/<year>/. Never edited by hand.
 const programFiles = import.meta.glob('../data/program/*.json', { eager: true, import: 'default' });
 const speakerPhotos = import.meta.glob('../assets/speakers/*/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
@@ -190,8 +190,10 @@ function publishedProgram(year) {
       };
     }),
   }));
+  // "working" until the organizers publish the final program
+  const stage = text(raw.stage) === 'final' ? 'final' : 'working';
   return {
-    program: { status: 'Published', timezone: text(raw.timezone), days },
+    program: { status: stage === 'final' ? 'Final program' : 'Working program', stage, timezone: text(raw.timezone), days },
     speakers,
     panels: days.flatMap((day) => day.sessions)
       .filter((session) => session.kind === 'Panel' && session.people.length > 0)
@@ -267,6 +269,7 @@ function readEdition(path, source) {
     programPublished: Boolean(published),
     program: published?.program ?? {
       status: text(raw.program?.status) || 'To be announced',
+      stage: '',
       timezone: text(raw.program?.timezone),
       days: list(raw.program?.days).map((day) => ({
         button: text(day.button),

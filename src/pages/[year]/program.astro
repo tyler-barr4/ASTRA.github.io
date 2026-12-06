@@ -4,7 +4,7 @@
    Made from the Program tab of that year's Google Sheet: ticking "Update
    website" there writes src/data/program/<year>.json and the speakers' photos
    (src/assets/speakers/<year>/). The page only exists once that has happened.
-   1. Title          and links to the parts of the page
+   1. Title          working or final program, and links to the parts of the page
    2. Schedule       day buttons and sessions; a speaker's name links to their card
    3. Speakers       photo, talk and bio, for those who agreed to show them
    4. Panels         from the Panel sessions
@@ -33,6 +33,8 @@ const speakers = upcoming.speakers
   .sort((a, b) => role(a.person).rank - role(b.person).rank || a.order - b.order)
   .map(({ person }) => person);
 const { panels, posters } = upcoming;
+// "Publish working program" or "Publish final program" in the Sheet
+const final = upcoming.program.stage === 'final';
 
 const parts = [
   { id: 'schedule', label: 'Schedule' },
@@ -42,8 +44,8 @@ const parts = [
 ].filter(Boolean) as { id: string; label: string }[];
 ---
 <Page
-  title={`Program · ${upcoming.name}`}
-  description={`${upcoming.name} program: schedule, speakers${panels.length ? ', panels' : ''}${posters.length ? ' and posters' : ''}.`}
+  title={`${final ? 'Program' : 'Working Program'} · ${upcoming.name}`}
+  description={`${upcoming.name} ${final ? 'final' : 'working'} program: schedule, speakers${panels.length ? ', panels' : ''}${posters.length ? ' and posters' : ''}.`}
   current="program"
   edition="program"
   labels={[eventLabel(upcoming, new URL(Astro.url.pathname, Astro.site).href)]}
@@ -53,7 +55,10 @@ const parts = [
     <div class="container stack-lg" style="gap: clamp(32px, 4vw, 52px);">
       <div class="stack" style="gap: 14px;">
         <p class="label">{upcoming.name}</p>
-        <h1 class="display display-sm">Program</h1>
+        <div class="cluster" style="gap: 12px 20px;">
+          <h1 class="display display-sm">{final ? 'Program' : 'Working Program'}</h1>
+          <span class:list={['status', { 'status-live': final }]}>{upcoming.program.status}</span>
+        </div>
         {parts.length > 1 && (
           <nav class="jump-links" aria-label="On this page">
             <ul class="cluster">
@@ -63,10 +68,19 @@ const parts = [
         )}
       </div>
 
+      {!final && (
+        <div class="notice">
+          <div class="notice-text">
+            <strong>This is the working program.</strong>
+            <span class="muted">Sessions, times and speakers may still change. The final program will replace it on this page.</span>
+          </div>
+        </div>
+      )}
+
       <!-- 2. Schedule -->
       <div class="stack-lg" id="schedule" role="region" aria-label="Schedule">
         <Schedule program={upcoming.program} linkSpeakers />
-        <p class="small muted">The schedule may change before the workshop. This page always shows the latest version.</p>
+        {final && <p class="small muted">If anything changes before the workshop, this page is updated.</p>}
       </div>
     </div>
   </section>

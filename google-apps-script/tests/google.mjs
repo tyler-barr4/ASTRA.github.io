@@ -125,6 +125,17 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     getRange(r, c, nr = 1, nc = 1) { return chainable(new Range(this, r, c, nr, nc)); }
     getDataRange() { return this.getRange(1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
     appendRow(values) { const r = this.getLastRow() + 1; values.forEach((v, i) => this.set(r, i + 1, v)); return this; }
+    insertRowsBefore(row, n) {
+      this.cells.splice(row - 1, 0, ...Array.from({ length: n }, () => []));
+      const shift = (map) => Object.fromEntries(Object.entries(map).map(([key, v]) => {
+        const [r, c] = key.split(',').map(Number);
+        return [(r >= row ? r + n : r) + ',' + c, v];
+      }));
+      this.checkboxes = shift(this.checkboxes);
+      this.links = shift(this.links);
+      this.notes = shift(this.notes);
+      return this;
+    }
     insertColumnsBefore(col, n) {
       this.cells.forEach((line) => { while (line.length < col - 1) line.push(''); line.splice(col - 1, 0, ...new Array(n).fill('')); });
       return this;
@@ -234,6 +245,13 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const github = { token: 'good-token', files: { 'README.md': Buffer.from('# ASTRA') }, commits: [], blobs: {}, trees: {}, head: 'c0', calls: [] };
   github.trees['t-c0'] = { ...github.files };
   const commitTrees = { c0: 't-c0' };
+  // Puts a file in the repository as it is now, without a commit (the starting state)
+  github.seed = (path, text) => {
+    const buf = Buffer.from(text, 'utf8');
+    github.trees[commitTrees[github.head]][path] = buf;
+    github.files[path] = buf;
+  };
+  github.text = (path) => (github.files[path] ? github.files[path].toString('utf8') : null);
   const githubFetch = (url, options) => {
     if (options.headers.Authorization !== 'Bearer ' + github.token) return response(401, {}, '{"message":"Bad credentials"}');
     const path = url.replace(/^https:\/\/api\.github\.com\/repos\/tyler-barr4\/ASTRA\.github\.io/, '');
@@ -244,6 +262,12 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     let m;
     if (method === 'get' && path === '/git/ref/heads/main') return ok({ object: { sha: github.head } });
     if (method === 'get' && (m = /^\/git\/commits\/(\w+)$/.exec(path))) return ok({ sha: m[1], tree: { sha: commitTrees[m[1]] } });
+    if (method === 'get' && (m = /^\/git\/blobs\/(\w+)$/.exec(path))) {
+      const all = Object.values(github.trees).flatMap((tree) => Object.values(tree)).concat(Object.values(github.blobs));
+      const found = all.find((buf) => gitSha(buf) === m[1]);
+      if (!found) return response(404, {}, '{"message":"Not Found"}');
+      return ok({ sha: m[1], encoding: 'base64', content: found.toString('base64').replace(/(.{60})/g, '$1\n') });
+    }
     if (method === 'get' && (m = /^\/git\/trees\/([\w-]+)\?recursive=1$/.exec(path))) {
       return ok({ tree: Object.entries(github.trees[m[1]]).map(([p, buf]) => ({ path: p, type: 'blob', sha: gitSha(buf) })) });
     }
@@ -311,6 +335,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
       getProperty: (key) => (key in props ? props[key] : null),
       setProperty: (key, value) => { props[key] = String(value); },
       setProperties: (values) => { Object.entries(values).forEach(([k, v]) => { props[k] = String(v); }); },
+      deleteProperty: (key) => { delete props[key]; },
     }),
   };
   let held = false;
@@ -341,7 +366,10 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const signed = (buf) => Array.from(buf).map((b) => (b > 127 ? b - 256 : b));
   const Utilities = {
     getUuid: () => crypto.randomUUID(),
-    newBlob: () => ({ setDataFromString(text) { return { getBytes: () => signed(Buffer.from(text, 'utf8')) }; } }),
+    newBlob: (bytes) => ({
+      setDataFromString(text) { return { getBytes: () => signed(Buffer.from(text, 'utf8')) }; },
+      getDataAsString: () => Buffer.from((bytes || []).map((b) => b & 255)).toString('utf8'),
+    }),
     DigestAlgorithm: { SHA_1: 'sha1' },
     computeDigest: (algorithm, bytes) => signed(crypto.createHash(algorithm).update(Buffer.from(bytes.map((b) => b & 255))).digest()),
     base64Decode: (text) => Array.from(Buffer.from(text, 'base64')),

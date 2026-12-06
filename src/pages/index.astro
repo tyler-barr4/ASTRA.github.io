@@ -161,7 +161,7 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
           <div class="stack-lg">
             <p class="label" id="last-title">Most Recent Workshop</p>
             <Plate year={latestPast.year} href={latestPast.urls.home} ink="#33260A" />
-            <p class="body">{latestPast.recap}</p>
+            <p class="body">{latestPast.recap || latestPast.summary}</p>
             <div class="stat-row">
               {latestPast.stats.slice(0, 3).map((stat) => <div class="stat"><b>{stat.value}</b><span>{stat.label}</span></div>)}
             </div>

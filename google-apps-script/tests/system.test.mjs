@@ -2,6 +2,8 @@
 //   node --test google-apps-script/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { parse } from 'yaml';
 import { makeGoogle } from './google.mjs';
 
 function ready() {
@@ -56,7 +58,8 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   assert.equal(y2027.files()[0].name, 'ASTRA 2027 Workshop Sheet');
   assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Registrations', 'Emails', 'Settings']);
   assert.equal(g.tab('Program').cells[0].join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Moderator|Room|Check');
-  assert.ok(g.tab('Start here').cells.some((line) => line[0] === 'Update website' && line[1] === false));
+  const actions = g.tab('Start here').cells.filter((line) => line[1] === false).map((line) => line[0]);
+  assert.deepEqual(actions, ['Check everything now', 'Send reminders now', 'Publish working program', 'Publish final program', 'Archive this year']);
   assert.equal(g.tab('Participants').cells[0][0], 'ID');
   assert.equal(g.tab('Emails').cells.length >= 7, true);
   assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
@@ -488,20 +491,21 @@ test('the Program tab checks names against Participants', () => {
   assert.equal(check(6), 'OK');
 });
 
-test('Update website publishes the program, photos and bios in one commit', () => {
+test('Publish working program puts the program, photos and bios on the website in one commit', () => {
   const g = withSpeakers();
-  assert.match(tick(g, 'Update website'), /^Needs the GitHub key first/);
+  assert.match(tick(g, 'Publish working program'), /^Needs the GitHub key first/);
   assert.equal(g.github.commits.length, 0);
 
   g.props.GITHUB_TOKEN = 'good-token';
-  assert.match(tick(g, 'Update website'), /^Published at .*: 4 sessions, 2 speakers\. The website shows it in about 2 minutes\.$/);
-  assert.equal(g.tab('Start here').get(startRow(g, 'Update website'), 2), false, 'the box unticks');
+  assert.match(tick(g, 'Publish working program'), /^Published the working program at .*: 4 sessions, 2 speakers\. The website shows it in about 2 minutes\.$/);
+  assert.equal(g.tab('Start here').get(startRow(g, 'Publish working program'), 2), false, 'the box unticks');
   assert.equal(g.github.commits.length, 1);
-  assert.equal(g.github.commits[0].message, 'Update the 2027 program');
+  assert.equal(g.github.commits[0].message, 'Update the 2027 working program');
   assert.deepEqual(g.github.commits[0].author, { name: 'Tyler Barr', email: '235971253+tyler-barr4@users.noreply.github.com' });
   assert.deepEqual(g.github.commits[0].committer, g.github.commits[0].author);
   const data = JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8'));
   assert.equal(data.year, 2027);
+  assert.equal(data.stage, 'working');
   assert.equal(data.timezone, 'All times Eastern');
   assert.deepEqual(data.days.map((day) => [day.title, day.theme, day.sessions.length]), [['Thursday, October 7', 'Rovers and robots', 3], ['Friday, October 8', '', 1]]);
   const [keynote, panel, lunch] = data.days[0].sessions;
@@ -519,42 +523,164 @@ test('Update website publishes the program, photos and bios in one commit', () =
   assert.equal(g.github.files['README.md'].toString(), '# ASTRA', 'other files are kept');
 
   // Nothing changed: no new commit
-  assert.match(tick(g, 'Update website'), /The website already shows this program\.$/);
+  assert.match(tick(g, 'Publish working program'), /The website already shows this working program\.$/);
   assert.equal(g.github.commits.length, 1);
 
   // Ada withdraws her photo and bio: they leave the website too
   assert.equal(g.post({ action: 'bio', t: tokenOf(g, 2), bio: 'Ada builds rovers.', consent: false }).ok, true);
-  assert.match(tick(g, 'Update website'), /^Published at/);
+  assert.match(tick(g, 'Publish working program'), /^Published the working program at/);
   assert.equal(g.github.commits.length, 2);
   assert.equal(g.github.files['src/assets/speakers/2027/ada-maria-lovelace-byron.jpg'], undefined);
   const after = JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8'));
   assert.equal(after.speakers[0].photo, undefined);
   assert.equal(after.speakers[0].bio, undefined);
 
+  // The same program, now final: only the label changes
+  assert.match(tick(g, 'Publish final program'), /^Published the final program at .*: 4 sessions, 2 speakers\./);
+  assert.equal(g.github.commits.length, 3);
+  assert.equal(g.github.commits[2].message, 'Publish the 2027 final program');
+  assert.equal(JSON.parse(g.github.text('src/data/program/2027.json')).stage, 'final');
+  assert.match(tick(g, 'Publish final program'), /already shows this final program/);
+
   // An emptied Program tab takes the page off the website and drops the photos
   const program = g.tab('Program');
   program.cells = program.cells.slice(0, 1);
-  assert.match(tick(g, 'Update website'), /the Program tab is empty, so the website hides its Program page/);
-  assert.equal(g.github.commits.length, 3);
+  assert.match(tick(g, 'Publish working program'), /the Program tab is empty, so the website hides its Program page/);
+  assert.equal(g.github.commits.length, 4);
   assert.deepEqual(JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8')).days, []);
   assert.equal(Object.keys(g.github.files).filter((name) => name.startsWith('src/assets/speakers/')).length, 0);
 
   // A refused key is explained in the Last result column
   g.props.GITHUB_TOKEN = 'old-token';
-  assert.match(tick(g, 'Update website'), /^Stopped with a problem: GitHub did not accept the key/);
+  assert.match(tick(g, 'Publish working program'), /^Stopped with a problem: GitHub did not accept the key/);
 });
 
-test('a Sheet made before the program existed gets the tab and the box', () => {
+test('the 2027 Sheet, made before these existed, gets the Program tab and the new boxes', () => {
   const g = ready();
   const book = g.book();
   book.sheets.splice(book.sheets.findIndex((s) => s.name === 'Program'), 1);
   const start = g.tab('Start here');
-  const row = start.cells.findIndex((line) => line[0] === 'Update website');
-  start.cells[row] = [];
+  // As it was first made: "Update website" was the last box, with a note below it
+  const first = startRow(g, 'Publish working program');
+  start.cells[first - 1] = ['Update website', false, 'old text', 'Published at Mar 1, 9:00 AM'];
+  start.cells[first] = ['A note under the boxes', '', '', ''];
+  start.cells[first + 1] = [];
+  delete start.checkboxes[(first + 1) + ',2'];
+  delete start.checkboxes[(first + 2) + ',2'];
   g.call('runChecks');
   assert.deepEqual(book.getSheets().map((s) => s.getName()).slice(0, 3), ['Start here', 'Participants', 'Program']);
-  assert.equal(start.cells[row][0], 'Update website');
-  assert.equal(start.cells[row][1], false);
+  const labels = () => start.cells.map((line) => (line || [])[0]);
+  assert.deepEqual(labels().slice(first - 3, first + 3), ['Check everything now', 'Send reminders now', 'Publish working program', 'Publish final program', 'Archive this year', 'A note under the boxes']);
+  assert.equal(start.get(first, 4), 'Published at Mar 1, 9:00 AM', 'its last result stays');
+  assert.match(start.get(first, 3), /working program/);
+  assert.equal(start.checkboxes[(first + 1) + ',2'], true);
+  assert.equal(start.checkboxes[(first + 2) + ',2'], true);
   g.call('runChecks');
   assert.equal(book.getSheets().filter((s) => s.getName() === 'Program').length, 1, 'added once');
+  assert.equal(labels().filter((label) => label === 'Archive this year').length, 1, 'added once');
+});
+
+// The website files Archive this year reads, as they are in this repository
+function seedWebsite(g, paths = ['src/data/editions/2027.yaml', 'src/data/site.yaml', 'src/data/templates/next-year.yaml']) {
+  paths.forEach((path) => g.github.seed(path, fs.readFileSync(new URL('../../' + path, import.meta.url), 'utf8')));
+}
+const settingRow = (sheet, label) => sheet.cells.findIndex((line) => line[0] === label) + 1;
+
+test('Archive this year asks first, then starts next year in Drive, the Sheet and on the website', () => {
+  const g = ready();
+  g.form(abstract());
+  seedWebsite(g);
+  const oldBook = g.book();
+  const oldId = g.props.SHEET_ID;
+  const oldStart = g.tab('Start here');
+  // Wording and options changed during the year
+  g.tab('Emails').set(2, 2, 'Thanks for your abstract, {first name}');
+  const settings = g.tab('Settings');
+  settings.set(settingRow(settings, 'Send alerts to'), 2, 'team@example.org');
+  settings.set(settingRow(settings, 'Upload deadline'), 2, 'September 15, 2027');
+  const box = startRow(g, 'Archive this year');
+  const press = () => { g.edit('Start here', box, 2, true); return oldStart.get(box, 4); };
+
+  assert.match(press(), /^Needs the GitHub key first/);
+  g.props.GITHUB_TOKEN = 'good-token';
+  assert.match(press(), /^Nothing changed yet\. To confirm, tick it again within 10 minutes\. That moves ASTRA 2027 to Past Workshops/);
+  g.advance(11);
+  assert.match(press(), /^Nothing changed yet/, 'a confirmation older than 10 minutes asks again');
+  assert.equal(g.props.YEAR, '2027');
+  assert.equal(g.github.commits.length, 0);
+
+  g.advance(2);
+  const result = press();
+  assert.match(result, /^Done on .*\. ASTRA 2027 moves to Past Workshops on the website in about 2 minutes\. The ASTRA 2028 Sheet is in Drive > ASTRA Workshop > ASTRA Workshop 2028: https:\/\/docs\.google\.com\/spreadsheets\/d\//);
+  assert.equal(oldStart.get(box, 2), false, 'the box unticks');
+
+  // Drive and the new Sheet
+  const series = g.root.folders().find((f) => f.name === 'ASTRA Workshop');
+  const y2028 = series.folders().find((f) => f.name === 'ASTRA Workshop 2028');
+  assert.deepEqual(y2028.folders().map((f) => f.name).sort(), ['01 Attendees', '02 Speakers', '03 Sponsors', '04 Program', '05 Conference Photos', '06 Conference Recordings']);
+  assert.equal(y2028.files()[0].name, 'ASTRA 2028 Workshop Sheet');
+  assert.equal(g.props.YEAR, '2028');
+  assert.notEqual(g.props.SHEET_ID, oldId);
+  assert.equal(g.props.PREVIOUS_SHEET_ID, oldId);
+  assert.equal(g.props.FOLDER_ID, y2028.id);
+  assert.equal(g.book().getSheets().map((s) => s.getName()).join(','), 'Start here,Participants,Program,Registrations,Emails,Settings');
+  const next = g.tab('Settings');
+  assert.equal(next.get(settingRow(next, 'Year'), 2), 2028);
+  assert.equal(next.get(settingRow(next, 'Send alerts to'), 2), 'team@example.org', 'settings carry over');
+  assert.equal(next.get(settingRow(next, 'Upload deadline'), 2), '', 'yearly settings start empty');
+  assert.equal(next.get(settingRow(next, 'Registration page'), 2), 'https://astraworkshop.org/2028/registration/');
+  assert.equal(g.tab('Emails').get(2, 2), 'Thanks for your abstract, {first name}', 'email wording carries over');
+  assert.equal(g.tab('Participants').getLastRow(), 1, 'no participants yet');
+  assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
+  assert.equal(g.triggers.find((t) => t.handler === 'onSheetEdit').sheet, g.props.SHEET_ID);
+
+  // The old Sheet says where things went, and keeps its rows
+  assert.equal(oldStart.get(1, 1), 'ASTRA 2027 Workshop Sheet (archived)');
+  assert.match(oldStart.get(2, 1), /now use the ASTRA 2028 Sheet: https:\/\/docs\.google\.com\/spreadsheets\/d\//);
+  assert.equal(oldBook.getSheetByName('Participants').getLastRow(), 2);
+
+  // The website: one commit, 2027 is past, 2028 is upcoming, the announcement bar points at 2028
+  assert.equal(g.github.commits.length, 1);
+  assert.equal(g.github.commits[0].message, 'Archive ASTRA 2027 and start ASTRA 2028');
+  const y2027 = parse(g.github.text('src/data/editions/2027.yaml'));
+  assert.equal(y2027.status, 'past');
+  assert.equal(y2027.year, 2027);
+  const nextYaml = g.github.text('src/data/editions/2028.yaml');
+  assert.doesNotMatch(nextYaml, /\{\{|^#!/m);
+  const nextData = parse(nextYaml);
+  assert.equal(nextData.status, 'upcoming');
+  assert.equal(nextData.year, 2028);
+  assert.equal(nextData.abstracts.open, false);
+  const site = parse(g.github.text('src/data/site.yaml'));
+  assert.deepEqual(site.announcement, { bold: 'ASTRA 2028', text: 'is in planning. Dates and venue to be announced.', link: '/2028/' });
+  assert.equal(parse(fs.readFileSync(new URL('../../src/data/site.yaml', import.meta.url), 'utf8')).name, site.name, 'the rest of site.yaml is unchanged');
+
+  // From now on abstracts and edits go to 2028
+  assert.deepEqual(g.form(abstract({ email: 'new@example.org' })), { ok: true, id: 'A-2028-001' });
+  assert.equal(oldBook.getSheetByName('Participants').getLastRow(), 2);
+});
+
+test('Archive this year changes nothing when the website files are not as expected', () => {
+  const g = ready();
+  seedWebsite(g, ['src/data/editions/2027.yaml', 'src/data/site.yaml']);
+  g.props.GITHUB_TOKEN = 'good-token';
+  const oldStart = g.tab('Start here');
+  const box = startRow(g, 'Archive this year');
+  g.edit('Start here', box, 2, true);
+  g.edit('Start here', box, 2, true);
+  assert.match(oldStart.get(box, 4), /^Stopped with a problem: The website has no src\/data\/templates\/next-year\.yaml, so nothing was changed\./);
+  const series = g.root.folders().find((f) => f.name === 'ASTRA Workshop');
+  assert.equal(series.folders().some((f) => f.name === 'ASTRA Workshop 2028'), false);
+  assert.equal(g.props.YEAR, '2027');
+  assert.equal(g.github.commits.length, 0);
+
+  // Run again after a half-finished archive: files already changed are left alone
+  const files = (path) => fs.readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const done = g.call('archiveFiles_', {
+    edition: files('src/data/editions/2027.yaml').replace('status: upcoming', 'status: past'),
+    next: 'year: 2028',
+    template: null,
+    site: files('src/data/site.yaml').replace('bold: ASTRA 2027', 'bold: ASTRA 2028').replace('link: /2027/', 'link: /2028/').replace(/text: .*/, 'text: is in planning. Dates and venue to be announced.'),
+  }, 2027, 2028);
+  assert.deepEqual(Object.keys(done), []);
 });

@@ -68,8 +68,11 @@ export function getStaticPaths() {
             <p class="label">Program</p>
             {upcoming.urls.program ? (
               <Fragment>
-                <h2 class="statement">The program is out.</h2>
-                <p class="body">See the schedule, the speakers and their talks{upcoming.posters.length > 0 && ', and the posters'}.</p>
+                <h2 class="statement">{upcoming.program.stage === 'final' ? 'The final program is out.' : 'The working program is out.'}</h2>
+                <p class="body">
+                  See the schedule, the speakers and their talks{upcoming.posters.length > 0 && ', and the posters'}.
+                  {upcoming.program.stage !== 'final' && ' Sessions and times may still change.'}
+                </p>
               </Fragment>
             ) : (
               <Fragment>
