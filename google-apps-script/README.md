@@ -21,6 +21,11 @@ workflow behind the website:
    Anyone whose email appears there is marked Registered.
 5. **Complete**: once someone has everything in, their Status turns green,
    the portal shows "You're all set" and they get an "All set" email.
+6. **Program**: the organizers build the schedule in the **Program** tab and
+   tick **Update website** on the Start here tab. The website's Program page
+   (`/2027/program/`) then shows the schedule, the speakers with their photo,
+   talk and bio, the panels and every accepted poster. See
+   [Update website](#update-website) below.
 
 Contact and sponsorship messages from the website land in their own tabs of the
 same Sheet.
@@ -77,6 +82,56 @@ Paste the new `Code.gs`, save, then **Deploy > Manage deployments**, click the
 pencil, set **Version** to **New version**, and **Deploy**. The web address
 stays the same. (A **New deployment** would make a new address, which would
 then have to go into `site.yaml`.)
+
+## Update website
+
+### The Program tab
+
+One row per session: **Day** (for example `Day 1 · Thursday, March 4`), an
+optional **Day theme**, **Time**, **Kind** (Keynote, Talk, Panel, Break and so
+on), **Title**, **Speakers**, **Moderator** and **Room**.
+
+- Type speakers' names in **Speakers**, separated by commas. A name that
+  matches an accepted participant picks up their affiliation, and they get a
+  speaker card with their photo and bio. Leave **Title** empty for a single
+  speaker's talk to use the title they submitted.
+- Photos and bios appear only for people who ticked "Show my photo and bio"
+  in the portal. Their name and talk are shown either way.
+- The gray **Check** column says what each row will show, for example
+  "no bio yet from Jane Smith" or "Sam Rivers is not an accepted participant,
+  so is shown as typed".
+- Posters are listed from the Participants tab (every accepted Poster), so
+  they need no rows.
+
+Tick **Update website** on the Start here tab when the program is ready, and
+again after any change. The script saves the program to
+`src/data/program/<year>.json` and the photos to
+`src/assets/speakers/<year>/` in one commit, and the site rebuilds in about
+two minutes. Don't edit those files by hand: the next update replaces them.
+The Program page and its menu links appear after the first update.
+
+### The GitHub key (once)
+
+The script needs a key that lets it change this one repository. Make it while
+signed in to GitHub as the repository owner:
+
+1. Open [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new)
+   (Settings > Developer settings > Personal access tokens > Fine-grained
+   tokens > Generate new token).
+2. **Token name**: `ASTRA Workshop System`. **Expiration**: one year.
+3. **Repository access**: **Only select repositories**, then pick
+   `ASTRA.github.io`.
+4. **Permissions > Repository permissions > Contents**: **Read and write**.
+   Leave everything else as it is.
+5. **Generate token** and copy it (it is shown once).
+6. In the Apps Script editor, open **Project Settings** (the gear), scroll to
+   **Script Properties**, click **Add script property**, enter `GITHUB_TOKEN`
+   as the property and paste the key as the value. **Save script properties**.
+
+The key stays in the script's settings, never in the Sheet. When it expires,
+GitHub sends a reminder email; make a new one the same way and replace the
+value. If the key is missing, wrong or expired, the Update website row says
+so and nothing on the site changes.
 
 ## Limits worth knowing
 

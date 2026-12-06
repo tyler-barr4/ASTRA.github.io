@@ -73,6 +73,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     getParents() { return iterator([this.parent]); }
     setContent(text) { this.content = text; return this; }
     getThumbnail() { return { getContentType: () => 'image/png', getBytes: () => [1, 2, 3] }; }
+    getBlob() { return { getBytes: () => Array.from(Buffer.from(this.content)) }; }
   }
   const iterator = (list) => {
     let i = 0;
@@ -225,8 +226,52 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     getHeaders: () => headers,
     getContentText: () => text,
   });
+  // A small GitHub: one branch, its files, and the commits made through the API
+  const gitSha = (buf) => crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + buf.length + '\0'), buf])).digest('hex');
+  const github = { token: 'good-token', files: { 'README.md': Buffer.from('# ASTRA') }, commits: [], blobs: {}, trees: {}, head: 'c0', calls: [] };
+  github.trees['t-c0'] = { ...github.files };
+  const commitTrees = { c0: 't-c0' };
+  const githubFetch = (url, options) => {
+    if (options.headers.Authorization !== 'Bearer ' + github.token) return response(401, {}, '{"message":"Bad credentials"}');
+    const path = url.replace(/^https:\/\/api\.github\.com\/repos\/tyler-barr4\/ASTRA\.github\.io/, '');
+    const method = String(options.method || 'get').toLowerCase();
+    const body = options.payload ? JSON.parse(options.payload) : null;
+    github.calls.push(method + ' ' + path);
+    const ok = (data) => response(200, {}, JSON.stringify(data));
+    let m;
+    if (method === 'get' && path === '/git/ref/heads/main') return ok({ object: { sha: github.head } });
+    if (method === 'get' && (m = /^\/git\/commits\/(\w+)$/.exec(path))) return ok({ sha: m[1], tree: { sha: commitTrees[m[1]] } });
+    if (method === 'get' && (m = /^\/git\/trees\/([\w-]+)\?recursive=1$/.exec(path))) {
+      return ok({ tree: Object.entries(github.trees[m[1]]).map(([p, buf]) => ({ path: p, type: 'blob', sha: gitSha(buf) })) });
+    }
+    if (method === 'post' && path === '/git/blobs') {
+      const buf = Buffer.from(body.content, 'base64');
+      github.blobs[gitSha(buf)] = buf;
+      return response(201, {}, JSON.stringify({ sha: gitSha(buf) }));
+    }
+    if (method === 'post' && path === '/git/trees') {
+      const files = { ...github.trees[body.base_tree] };
+      body.tree.forEach((entry) => { if (entry.sha === null) delete files[entry.path]; else files[entry.path] = github.blobs[entry.sha]; });
+      const id = 't-' + nextId++;
+      github.trees[id] = files;
+      return response(201, {}, JSON.stringify({ sha: id }));
+    }
+    if (method === 'post' && path === '/git/commits') {
+      const id = 'c' + nextId++;
+      commitTrees[id] = body.tree;
+      github.commits.push({ id, message: body.message, parents: body.parents, author: body.author, committer: body.committer });
+      return response(201, {}, JSON.stringify({ sha: id }));
+    }
+    if (method === 'patch' && path === '/git/refs/heads/main') {
+      github.head = body.sha;
+      github.files = github.trees[commitTrees[body.sha]];
+      return ok({ object: { sha: body.sha } });
+    }
+    return response(404, {}, '{"message":"Not Found"}');
+  };
   const UrlFetchApp = {
     fetch: (url, options) => {
+      if (url.startsWith('https://api.github.com/')) return githubFetch(url, options);
       if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable')) {
         if (!String(options.headers.Authorization).startsWith('Bearer ')) return response(401, {}, 'no auth');
         const meta = JSON.parse(options.payload);
@@ -290,8 +335,12 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     newTrigger: triggerBuilder,
   };
   const pad = (n) => String(n).padStart(2, '0');
+  const signed = (buf) => Array.from(buf).map((b) => (b > 127 ? b - 256 : b));
   const Utilities = {
     getUuid: () => crypto.randomUUID(),
+    newBlob: () => ({ setDataFromString(text) { return { getBytes: () => signed(Buffer.from(text, 'utf8')) }; } }),
+    DigestAlgorithm: { SHA_1: 'sha1' },
+    computeDigest: (algorithm, bytes) => signed(crypto.createHash(algorithm).update(Buffer.from(bytes.map((b) => b & 255))).digest()),
     base64Decode: (text) => Array.from(Buffer.from(text, 'base64')),
     base64Encode: (bytes) => Buffer.from(bytes).toString('base64'),
     formatDate: (date, tz, pattern) => {
@@ -321,7 +370,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const tab = (name) => book().getSheetByName(name);
 
   return {
-    clock, mail, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp,
+    clock, mail, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github,
     Folder, File,
     call: (name, ...args) => context[name](...args),
     advance: (minutes) => { clock.now += minutes * 60000; },

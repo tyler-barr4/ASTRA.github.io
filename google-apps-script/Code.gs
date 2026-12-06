@@ -35,7 +35,15 @@ const TAB = {
   registrations: 'Registrations',
   emails: 'Emails',
   settings: 'Settings',
+  program: 'Program',
 };
+
+// Where "Update website" publishes the program. The key is a GitHub token saved by an
+// organizer in Project Settings > Script properties as GITHUB_TOKEN, never in the Sheet.
+const GITHUB_REPO = 'tyler-barr4/ASTRA.github.io';
+const GITHUB_BRANCH = 'main';
+// Name on the website changes it makes (the repository owner's GitHub identity)
+const GITHUB_AUTHOR = { name: 'Tyler Barr', email: '235971253+tyler-barr4@users.noreply.github.com' };
 
 // Folders made for each workshop year, in this order
 const YEAR_FOLDERS = [
@@ -100,7 +108,7 @@ const COLUMNS = [
   ['bio', 'Bio', 'progress', 280, 'Their bio from the portal. You can edit it here.'],
   ['slides', 'Slides', 'progress', 200, ''],
   ['poster', 'Poster', 'progress', 200, ''],
-  ['website', 'On website', 'progress', 95, 'Yes if they agreed to show their name, photo and bio on the website.'],
+  ['website', 'On website', 'progress', 95, 'Yes if they agreed to show their photo and bio on the website.'],
   ['portal', 'Portal link', 'progress', 200, 'Their private link. Only share it with them.'],
   ['folder', 'Folder', 'progress', 200, ''],
   ['token', 'Token', 'system', 120, 'Used by the script. Do not edit.'],
@@ -130,6 +138,7 @@ function defaultSettings_(year) {
     ['Keynote speakers must register', false, 'Tick if keynote speakers need a registration to be Complete.'],
     ['Bio word limit', 200, 'Longest bio the portal accepts, in words.'],
     ['Minutes before decision emails send', 10, 'How long a ticked Accept or Not accepted waits before the email goes out.'],
+    ['Program time zone', 'All times Eastern', 'Shown above the program on the website.'],
   ];
 }
 
@@ -735,6 +744,7 @@ function runChecks() {
   if (!lock.tryLock(20000)) return;
   try {
     const ctx = context_();
+    addProgramParts_(ctx);
     if (!runPendingActions_(ctx)) checkAll_(ctx);
   } finally {
     lock.releaseLock();
@@ -757,7 +767,7 @@ function onSheetEdit(e) {
   if (!e || !e.range) return;
   const sheet = e.range.getSheet();
   const name = sheet.getName();
-  if (name !== TAB.people && name !== TAB.start && name !== TAB.registrations) return;
+  if ([TAB.people, TAB.start, TAB.registrations, TAB.program].indexOf(name) === -1) return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return;
   try {
@@ -769,6 +779,8 @@ function onSheetEdit(e) {
       table_(ctx).rows.filter((row) => row._row >= first && row._row <= last).forEach((row) => processRow_(ctx, row));
     } else if (name === TAB.registrations) {
       checkAll_(ctx); // a pasted export marks people Registered right away
+    } else if (name === TAB.program) {
+      programData_(ctx); // refreshes the Check column
     } else {
       runPendingActions_(ctx);
     }
@@ -787,6 +799,7 @@ const ACTIONS = {
     const sent = sendReminders_(ctx);
     return 'Sent ' + sent + ' reminder' + (sent === 1 ? '' : 's') + ' at ' + Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a') + (ctx.mailError ? '. Problem: ' + ctx.mailError : '');
   },
+  'Update website': (ctx) => publishWebsite_(ctx),
 };
 
 // Runs every ticked action box on the Start here tab, writes its result and unticks it.
@@ -1112,6 +1125,265 @@ function finishUpload_(up, fileId) {
 }
 
 // ---------------------------------------------------------------------------
+//  Program: the Program tab, and "Update website" publishing it with speakers'
+//  photos and bios to the website (a data file and photos committed to GitHub)
+// ---------------------------------------------------------------------------
+
+// [key, header, width, note]
+const PROGRAM_COLUMNS = [
+  ['day', 'Day', 170, 'Like "Thursday, October 7". Sessions are grouped by day, in the order the days first appear.'],
+  ['theme', 'Day theme', 220, 'Optional. Fill it in on any one row of that day.'],
+  ['time', 'Time', 90, 'Like "9:00 AM".'],
+  ['kind', 'Kind', 140, 'Pick one, or type your own.'],
+  ['title', 'Title', 320, 'For a talk or keynote with one speaker, leave it empty to use their title from Participants.'],
+  ['speakers', 'Speakers', 300, 'Names, separated by commas, spelled as in Participants. Matching names get their affiliation, photo and bio on the website. Other names are shown as typed.'],
+  ['moderator', 'Moderator', 220, 'Optional. A name, or "Name, Organization".'],
+  ['room', 'Room', 120, 'Optional.'],
+  ['check', 'Check', 340, 'Set automatically: names not found in Participants, and speakers still missing a photo or bio.'],
+];
+const SESSION_KINDS = ['Keynote', 'Talk', 'Featured Talk', 'Panel', 'Poster Session', 'Fireside Chat', 'Technical Session', 'Career Session', 'Session', 'Break'];
+
+const PROGRAM_ACTION = ['Update website', false, 'Publishes the Program tab to the website, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.', ''];
+
+// The Program tab and the "Update website" box, added to a Sheet made before they existed
+function addProgramParts_(ctx) {
+  if (!ctx.book.getSheetByName(TAB.program)) {
+    const people = ctx.book.getSheetByName(TAB.people);
+    const at = people ? ctx.book.getSheets().map((sheet) => sheet.getName()).indexOf(TAB.people) + 1 : ctx.book.getNumSheets();
+    buildProgramTab_(ctx.book.insertSheet(TAB.program, at));
+  }
+  const start = ctx.book.getSheetByName(TAB.start);
+  if (!start || start.getLastRow() < 1) return;
+  const labels = start.getRange(1, 1, start.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
+  if (labels.indexOf(PROGRAM_ACTION[0]) !== -1) return;
+  const after = labels.lastIndexOf('Send reminders now');
+  if (after === -1) return;
+  const row = after + 2;
+  if (row <= start.getLastRow()) start.insertRowsBefore(row, 1);
+  start.getRange(row, 1, 1, 4).setValues([PROGRAM_ACTION]);
+  start.getRange(row, 1).setFontWeight('bold');
+  start.getRange(row, 2).insertCheckboxes();
+  start.getRange(row, 3, 1, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
+}
+
+function buildProgramTab_(sheet) {
+  sheet.getRange(1, 1, 1, PROGRAM_COLUMNS.length).setValues([PROGRAM_COLUMNS.map((column) => column[1])])
+    .setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4').setVerticalAlignment('middle');
+  sheet.setRowHeight(1, 34);
+  PROGRAM_COLUMNS.forEach((column, i) => {
+    sheet.setColumnWidth(i + 1, column[2]);
+    if (column[3]) sheet.getRange(1, i + 1).setNote(column[3]);
+  });
+  const rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 1, rows, PROGRAM_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
+  sheet.getRange(2, 4, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(SESSION_KINDS, true).setAllowInvalid(true).build());
+  sheet.getRange(1, PROGRAM_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
+  sheet.setFrozenRows(1);
+}
+
+// A name compared loosely: no titles, accents, dots or case
+function nameKey_(name) {
+  return clean_(name).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/^(dr|prof|professor|mr|mrs|ms)\.?\s+/, '').replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// "jane-smith", for photo file names on the website
+function slug_(name) {
+  return nameKey_(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'speaker';
+}
+
+function splitNames_(text) {
+  const value = clean_(text);
+  if (!value) return [];
+  return value.split(value.indexOf(';') !== -1 ? ';' : ',').map((name) => name.trim()).filter(Boolean);
+}
+
+// Reads the Program tab into the website's program data, and writes the Check column
+function programData_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.program);
+  const data = { timezone: clean_(ctx.setting('Program time zone')), days: [], speakers: [], posters: [], photos: {} };
+  if (!sheet) return data;
+  const accepted = {};
+  table_(ctx).rows.forEach((row) => {
+    if (row.decision === 'Accepted' && has_(row.name)) accepted[nameKey_(row.name)] = row;
+  });
+
+  const bySpeaker = {};
+  const slugs = {};
+  const speakerFor = (row, sessionTitle, notes) => {
+    if (bySpeaker[row.id]) return bySpeaker[row.id];
+    let id = slug_(row.name);
+    while (slugs[id]) id += '-' + row.id.slice(-3);
+    slugs[id] = true;
+    const shown = String(row.website).trim() === 'Yes';
+    const person = { id: id, name: clean_(row.name), org: clean_(row.affiliation), role: clean_(row.role), talk: clean_(row.title) || sessionTitle };
+    if (shown && has_(row.bio)) person.bio = clean_(row.bio, 6000);
+    const photo = shown ? headshotFile_(row) : null;
+    if (photo) {
+      person.photo = id + '.jpg';
+      data.photos[person.photo] = photo;
+    }
+    const choice = String(row.website).trim();
+    if (choice === 'No') notes.push(person.name + ' chose not to show a photo or bio');
+    else if (!shown) notes.push(person.name + ' has not added a photo or bio yet');
+    else {
+      if (!photo) notes.push('no photo yet from ' + person.name);
+      if (!person.bio) notes.push('no bio yet from ' + person.name);
+    }
+    bySpeaker[row.id] = person;
+    data.speakers.push(person);
+    return person;
+  };
+
+  const last = sheet.getLastRow();
+  const width = PROGRAM_COLUMNS.length;
+  const lines = last > 1 ? sheet.getRange(2, 1, last - 1, width).getValues() : [];
+  const checks = [];
+  const dayAt = {};
+  lines.forEach((line) => {
+    const cell = {};
+    PROGRAM_COLUMNS.forEach((column, i) => { cell[column[0]] = line[i]; });
+    if (!has_(cell.title) && !has_(cell.speakers) && !has_(cell.time)) {
+      checks.push(['']);
+      return;
+    }
+    const dayTitle = clean_(cell.day, 120) || 'Program';
+    let day = dayAt[dayTitle];
+    if (!day) {
+      day = { title: dayTitle, theme: '', sessions: [] };
+      dayAt[dayTitle] = day;
+      data.days.push(day);
+    }
+    if (!day.theme && has_(cell.theme)) day.theme = clean_(cell.theme, 300);
+
+    const notes = [];
+    const kind = clean_(cell.kind, 60) || 'Session';
+    const names = splitNames_(cell.speakers);
+    const people = names.map((name) => {
+      const row = accepted[nameKey_(name)];
+      if (!row) {
+        notes.push(name + ' is not an accepted participant, so is shown as typed');
+        return { name: name };
+      }
+      const person = kind === 'Break' ? null : speakerFor(row, clean_(cell.title, 300), notes);
+      const entry = { name: clean_(row.name) };
+      if (has_(row.affiliation)) entry.org = clean_(row.affiliation);
+      if (person) entry.speaker = person.id;
+      return entry;
+    });
+    let title = clean_(cell.title, 300);
+    if (!title && names.length === 1 && accepted[nameKey_(names[0])]) title = clean_(accepted[nameKey_(names[0])].title, 300);
+    if (!title) notes.push('no title');
+    const session = { time: clean_(cell.time, 40), kind: kind, title: title };
+    if (people.length) session.people = people;
+    if (has_(cell.moderator)) session.moderator = clean_(cell.moderator, 200);
+    if (has_(cell.room)) session.room = clean_(cell.room, 120);
+    day.sessions.push(session);
+    checks.push([notes.length ? notes.join('; ') : 'OK']);
+  });
+
+  table_(ctx).rows
+    .filter((row) => row.decision === 'Accepted' && row.role === 'Poster' && has_(row.name))
+    .sort((a, b) => clean_(a.name).localeCompare(clean_(b.name)))
+    .forEach((row) => {
+      const poster = { name: clean_(row.name), title: clean_(row.title, 300) };
+      if (has_(row.affiliation)) poster.org = clean_(row.affiliation);
+      data.posters.push(poster);
+    });
+
+  if (checks.length) {
+    const range = sheet.getRange(2, width, checks.length, 1);
+    const current = range.getValues().map((line) => String(line[0]));
+    if (current.join('\n') !== checks.map((line) => line[0]).join('\n')) range.setValues(checks);
+  }
+  return data;
+}
+
+// The person's headshot in their Drive folder, or null
+function headshotFile_(row) {
+  if (!has_(row.folderId) || !has_(row.headshot)) return null;
+  try {
+    const found = filesOfKind_(DriveApp.getFolderById(String(row.folderId).trim()), row, 'headshot')
+      .filter((file) => !file.isTrashed() && !/\(uploading\)/.test(file.getName()));
+    return found.length ? found[0] : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// "Update website": the program data file and photos, in one commit to the website
+function publishWebsite_(ctx) {
+  const token = ctx.props.getProperty('GITHUB_TOKEN');
+  if (!token) return 'Needs the GitHub key first: see "Update website" in the README of the website repository.';
+  const data = programData_(ctx);
+  const photoDir = 'src/assets/speakers/' + ctx.year + '/';
+  const files = {};
+  Object.keys(data.photos).forEach((name) => { files[photoDir + name] = data.photos[name].getBlob().getBytes(); });
+  const json = { year: ctx.year, timezone: data.timezone, days: data.days, speakers: data.speakers, posters: data.posters };
+  files['src/data/program/' + ctx.year + '.json'] = Utilities.newBlob('').setDataFromString(JSON.stringify(json, null, 2) + '\n', 'UTF-8').getBytes();
+  const changed = commitFiles_(token, files, photoDir, 'Update the ' + ctx.year + ' program');
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
+  const sessions = data.days.reduce((sum, day) => sum + day.sessions.length, 0);
+  if (!changed) return 'Checked at ' + when + '. The website already shows this program.';
+  return 'Published at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.';
+}
+
+function github_(token, method, path, body) {
+  const options = {
+    method: method,
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    muteHttpExceptions: true,
+  };
+  if (body) {
+    options.contentType = 'application/json';
+    options.payload = JSON.stringify(body);
+  }
+  const response = UrlFetchApp.fetch('https://api.github.com/repos/' + GITHUB_REPO + path, options);
+  const code = response.getResponseCode();
+  const text = response.getContentText();
+  if (code === 401) throw UserError_('GitHub did not accept the key. It may have expired: make a new one and save it as GITHUB_TOKEN.');
+  if (code === 403 || code === 404) throw UserError_('The GitHub key cannot change the website. It needs "Contents: Read and write" on ' + GITHUB_REPO + '.');
+  if (code >= 300) {
+    console.error('GitHub ' + method + ' ' + path + ': ' + code + ' ' + text);
+    throw UserError_('GitHub answered ' + code + '. Try again in a minute.');
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+// Git's name for a file's content, to skip files that have not changed
+function gitBlobSha_(bytes) {
+  const header = Utilities.newBlob('').setDataFromString('blob ' + bytes.length + '\u0000', 'UTF-8').getBytes();
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, Array.from(header).concat(Array.from(bytes)));
+  return digest.map((byte) => ('0' + (byte & 255).toString(16)).slice(-2)).join('');
+}
+
+// One commit with the changed files, removing files in ownedDir that are no longer used.
+// Returns false when nothing changed.
+function commitFiles_(token, files, ownedDir, message) {
+  const ref = github_(token, 'get', '/git/ref/heads/' + GITHUB_BRANCH);
+  const head = ref.object.sha;
+  const commit = github_(token, 'get', '/git/commits/' + head);
+  const tree = github_(token, 'get', '/git/trees/' + commit.tree.sha + '?recursive=1');
+  const existing = {};
+  tree.tree.forEach((item) => { if (item.type === 'blob') existing[item.path] = item.sha; });
+  const entries = [];
+  Object.keys(files).sort().forEach((path) => {
+    if (existing[path] === gitBlobSha_(files[path])) return;
+    const blob = github_(token, 'post', '/git/blobs', { content: Utilities.base64Encode(files[path]), encoding: 'base64' });
+    entries.push({ path: path, mode: '100644', type: 'blob', sha: blob.sha });
+  });
+  Object.keys(existing).forEach((path) => {
+    if (path.indexOf(ownedDir) === 0 && !files[path]) entries.push({ path: path, mode: '100644', type: 'blob', sha: null });
+  });
+  if (!entries.length) return false;
+  const made = github_(token, 'post', '/git/trees', { base_tree: commit.tree.sha, tree: entries });
+  const next = github_(token, 'post', '/git/commits', { message: message, tree: made.sha, parents: [head], author: GITHUB_AUTHOR, committer: GITHUB_AUTHOR });
+  github_(token, 'patch', '/git/refs/heads/' + GITHUB_BRANCH, { sha: next.sha });
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 //  Setting up: run setUp once from the script editor
 // ---------------------------------------------------------------------------
 
@@ -1180,6 +1452,7 @@ function buildSheet_(book, year) {
   const first = book.getSheets()[0];
   first.setName(TAB.start);
   const people = book.insertSheet(TAB.people);
+  buildProgramTab_(book.insertSheet(TAB.program));
   const registrations = book.insertSheet(TAB.registrations);
   const emails = book.insertSheet(TAB.emails);
   const settings = book.insertSheet(TAB.settings);
@@ -1258,26 +1531,28 @@ function buildStartTab_(sheet, year) {
     ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
     ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],
     ['7. Change the email wording in the Emails tab, and the deadline and options in Settings.', '', '', ''],
+    ['8. Build the schedule in the Program tab, then tick Update website to publish it with the speakers\' photos and bios.', '', '', ''],
     ['', '', '', ''],
     ['Actions', 'Tick', 'What it does', 'Last result'],
     ['Check everything now', false, 'Runs by itself every few minutes. Tick to run it right away.', ''],
     ['Send reminders now', false, 'Emails everyone accepted who still has something missing (at most once a day each).', ''],
+    PROGRAM_ACTION,
   ];
   sheet.getRange(1, 1, text.length, 4).setValues(text);
   sheet.getRange(1, 1).setFontSize(18).setFontWeight('bold').setFontColor('#0A1B45');
   sheet.getRange(3, 1).setFontWeight('bold').setFontColor('#0A1B45');
-  sheet.getRange(12, 1, 1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
-  sheet.getRange(13, 2, 2, 1).insertCheckboxes();
-  sheet.getRange(13, 1, 2, 1).setFontWeight('bold');
+  sheet.getRange(13, 1, 1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
+  sheet.getRange(14, 2, 3, 1).insertCheckboxes();
+  sheet.getRange(14, 1, 3, 1).setFontWeight('bold');
   sheet.setColumnWidth(1, 560);
   sheet.setColumnWidth(2, 60);
   sheet.setColumnWidth(3, 380);
   sheet.setColumnWidth(4, 300);
-  sheet.getRange(4, 1, 7, 1).setWrap(true).setVerticalAlignment('top');
-  sheet.getRange(13, 3, 2, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
+  sheet.getRange(4, 1, 8, 1).setWrap(true).setVerticalAlignment('top');
+  sheet.getRange(14, 3, 3, 2).setWrap(true).setFontColor('#555555').setVerticalAlignment('top');
 }
 
 // Exposed for tests run outside Google
 if (typeof module !== 'undefined') {
-  module.exports = { clean_, safe_, firstName_, personName_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
+  module.exports = { clean_, safe_, firstName_, personName_, nameKey_, slug_, splitNames_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
 }

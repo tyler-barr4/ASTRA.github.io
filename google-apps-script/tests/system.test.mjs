@@ -54,7 +54,9 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   const speakers = y2027.folders().find((f) => f.name === '02 Speakers');
   assert.deepEqual(speakers.folders().map((f) => f.name).sort(), ['Keynotes', 'Panelists', 'Posters', 'Talks']);
   assert.equal(y2027.files()[0].name, 'ASTRA 2027 Workshop Sheet');
-  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Registrations', 'Emails', 'Settings']);
+  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Registrations', 'Emails', 'Settings']);
+  assert.equal(g.tab('Program').cells[0].join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Moderator|Room|Check');
+  assert.ok(g.tab('Start here').cells.some((line) => line[0] === 'Update website' && line[1] === false));
   assert.equal(g.tab('Participants').cells[0][0], 'ID');
   assert.equal(g.tab('Emails').cells.length >= 7, true);
   assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
@@ -443,4 +445,108 @@ test('small helpers', () => {
   assert.equal(g.get("fill_('Hi {First Name}, {unknown}', { 'first name': 'Ada' })"), 'Hi Ada, {unknown}');
   assert.equal(g.get("wordCount_(' one two\\nthree ')"), 3);
   assert.match(g.get("emailHtml_('a <b>\\n\\nhttps://x.org/p#t')"), /&lt;b&gt;<\/p><p style="margin:0 0 14px"><a href="https:\/\/x.org\/p#t"/);
+});
+
+// Accepted talk (Ada), poster (Mae) and invited panelist (Grace), for the program tests
+function withSpeakers() {
+  const g = ready();
+  g.form(abstract());
+  g.form(abstract({ format: 'Poster', name: 'Mae Jemison', email: 'mae@example.org', title: 'Microbes in microgravity', affiliation: 'Dorothy Jemison Foundation' }));
+  g.edit('Participants', 4, 'Name', 'Grace Hopper');
+  g.edit('Participants', 4, 'Email', 'grace@example.org');
+  g.edit('Participants', 4, 'Role', 'Panelist');
+  [2, 3, 4].forEach((row) => g.edit('Participants', row, 'Accept', true));
+  g.advance(11);
+  g.call('runChecks');
+  const ada = tokenOf(g, 2);
+  upload(g, ada, 'headshot', 'me.jpg', Buffer.from('ADA-PHOTO'));
+  assert.equal(g.post({ action: 'bio', t: ada, bio: 'Ada builds rovers.', consent: true }).ok, true);
+  assert.equal(g.post({ action: 'bio', t: tokenOf(g, 4), bio: 'Grace wrote compilers.', consent: false }).ok, true);
+  const program = g.tab('Program');
+  const put = (row, values) => Object.entries(values).forEach(([header, value]) => program.set(row, program.cells[0].indexOf(header) + 1, value));
+  put(2, { Day: 'Thursday, October 7', 'Day theme': 'Rovers and robots', Time: '9:00 AM', Kind: 'Keynote', Speakers: 'ada maria lovelace-byron' });
+  put(3, { Day: 'Thursday, October 7', Time: '10:00 AM', Kind: 'Panel', Title: 'Panel 1: Rovers', Speakers: 'Grace Hopper, Pat Unknown', Moderator: 'Dr. Who, TARDIS', Room: 'Ballroom A' });
+  put(4, { Day: 'Thursday, October 7', Time: '12:00 PM', Kind: 'Break', Title: 'Lunch' });
+  put(6, { Day: 'Friday, October 8', Time: '9:00 AM', Kind: 'Poster Session', Title: 'Posters' });
+  g.edit('Program', 6, 'Room', 'Hall B');
+  return g;
+}
+
+const startRow = (g, label) => g.tab('Start here').cells.findIndex((line) => line[0] === label) + 1;
+const tick = (g, label) => {
+  g.edit('Start here', startRow(g, label), 2, true);
+  return g.tab('Start here').get(startRow(g, label), 4);
+};
+
+test('the Program tab checks names against Participants', () => {
+  const g = withSpeakers();
+  const check = (row) => g.tab('Program').get(row, 9);
+  assert.equal(check(2), 'OK');
+  assert.equal(check(3), 'Grace Hopper chose not to show a photo or bio; Pat Unknown is not an accepted participant, so is shown as typed');
+  assert.equal(check(4), 'OK');
+  assert.equal(check(5), '', 'empty rows stay empty');
+  assert.equal(check(6), 'OK');
+});
+
+test('Update website publishes the program, photos and bios in one commit', () => {
+  const g = withSpeakers();
+  assert.match(tick(g, 'Update website'), /^Needs the GitHub key first/);
+  assert.equal(g.github.commits.length, 0);
+
+  g.props.GITHUB_TOKEN = 'good-token';
+  assert.match(tick(g, 'Update website'), /^Published at .*: 4 sessions, 2 speakers\. The website shows it in about 2 minutes\.$/);
+  assert.equal(g.tab('Start here').get(startRow(g, 'Update website'), 2), false, 'the box unticks');
+  assert.equal(g.github.commits.length, 1);
+  assert.equal(g.github.commits[0].message, 'Update the 2027 program');
+  assert.deepEqual(g.github.commits[0].author, { name: 'Tyler Barr', email: '235971253+tyler-barr4@users.noreply.github.com' });
+  assert.deepEqual(g.github.commits[0].committer, g.github.commits[0].author);
+  const data = JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8'));
+  assert.equal(data.year, 2027);
+  assert.equal(data.timezone, 'All times Eastern');
+  assert.deepEqual(data.days.map((day) => [day.title, day.theme, day.sessions.length]), [['Thursday, October 7', 'Rovers and robots', 3], ['Friday, October 8', '', 1]]);
+  const [keynote, panel, lunch] = data.days[0].sessions;
+  assert.deepEqual(keynote, { time: '9:00 AM', kind: 'Keynote', title: 'Autonomous rovers', people: [{ name: 'Ada María Lovelace-Byron', org: 'Analytical Engines Lab', speaker: 'ada-maria-lovelace-byron' }] });
+  assert.deepEqual(panel.people, [{ name: 'Grace Hopper', speaker: 'grace-hopper' }, { name: 'Pat Unknown' }]);
+  assert.equal(panel.moderator, 'Dr. Who, TARDIS');
+  assert.equal(panel.room, 'Ballroom A');
+  assert.deepEqual(lunch, { time: '12:00 PM', kind: 'Break', title: 'Lunch' });
+  assert.deepEqual(data.speakers, [
+    { id: 'ada-maria-lovelace-byron', name: 'Ada María Lovelace-Byron', org: 'Analytical Engines Lab', role: 'Talk', talk: 'Autonomous rovers', bio: 'Ada builds rovers.', photo: 'ada-maria-lovelace-byron.jpg' },
+    { id: 'grace-hopper', name: 'Grace Hopper', org: '', role: 'Panelist', talk: 'Panel 1: Rovers' },
+  ]);
+  assert.deepEqual(data.posters, [{ name: 'Mae Jemison', title: 'Microbes in microgravity', org: 'Dorothy Jemison Foundation' }]);
+  assert.equal(g.github.files['src/assets/speakers/2027/ada-maria-lovelace-byron.jpg'].toString(), 'ADA-PHOTO');
+  assert.equal(g.github.files['README.md'].toString(), '# ASTRA', 'other files are kept');
+
+  // Nothing changed: no new commit
+  assert.match(tick(g, 'Update website'), /The website already shows this program\.$/);
+  assert.equal(g.github.commits.length, 1);
+
+  // Ada withdraws her photo and bio: they leave the website too
+  assert.equal(g.post({ action: 'bio', t: tokenOf(g, 2), bio: 'Ada builds rovers.', consent: false }).ok, true);
+  assert.match(tick(g, 'Update website'), /^Published at/);
+  assert.equal(g.github.commits.length, 2);
+  assert.equal(g.github.files['src/assets/speakers/2027/ada-maria-lovelace-byron.jpg'], undefined);
+  const after = JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8'));
+  assert.equal(after.speakers[0].photo, undefined);
+  assert.equal(after.speakers[0].bio, undefined);
+
+  // A refused key is explained in the Last result column
+  g.props.GITHUB_TOKEN = 'old-token';
+  assert.match(tick(g, 'Update website'), /^Stopped with a problem: GitHub did not accept the key/);
+});
+
+test('a Sheet made before the program existed gets the tab and the box', () => {
+  const g = ready();
+  const book = g.book();
+  book.sheets.splice(book.sheets.findIndex((s) => s.name === 'Program'), 1);
+  const start = g.tab('Start here');
+  const row = start.cells.findIndex((line) => line[0] === 'Update website');
+  start.cells[row] = [];
+  g.call('runChecks');
+  assert.deepEqual(book.getSheets().map((s) => s.getName()).slice(0, 3), ['Start here', 'Participants', 'Program']);
+  assert.equal(start.cells[row][0], 'Update website');
+  assert.equal(start.cells[row][1], false);
+  g.call('runChecks');
+  assert.equal(book.getSheets().filter((s) => s.getName() === 'Program').length, 1, 'added once');
 });
