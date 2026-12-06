@@ -312,7 +312,7 @@ organizers:
 #  message filled in and addressed to the contacts above.
 # -----------------------------------------------------------------------------
 forms:
-  endpoint: ""
+  endpoint: "https://script.google.com/macros/s/AKfycbw58mHbbBIHuJqETGYqmauxKpWXk-Lc3v1VTLPB1MVQPBF-oN02vFN_18LMwgi4-Zee/exec"
 
 # -----------------------------------------------------------------------------
 #  Visitor statistics (Cloudflare Web Analytics, no cookies)
