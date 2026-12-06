@@ -66,12 +66,23 @@ export function getStaticPaths() {
         <article class="block">
           <div class="block-main">
             <p class="label">Program</p>
-            <h2 class="statement">The program will be published here.</h2>
-            {latestPast && <p class="body">For a sense of the format, see the program from {latestPast.name}.</p>}
+            {upcoming.urls.program ? (
+              <Fragment>
+                <h2 class="statement">The program is out.</h2>
+                <p class="body">See the schedule, the speakers and their talks{upcoming.posters.length > 0 && ', and the posters'}.</p>
+              </Fragment>
+            ) : (
+              <Fragment>
+                <h2 class="statement">The program will be published here.</h2>
+                {latestPast && <p class="body">For a sense of the format, see the program from {latestPast.name}.</p>}
+              </Fragment>
+            )}
           </div>
           <div class="block-side">
             <span class="status">{upcoming.program.status}</span>
-            {latestPast && (
+            {upcoming.urls.program ? (
+              <a class="btn btn-outline" href={upcoming.urls.program} style="margin-top: 10px; align-self: flex-start;">See the Program <Icon name="arrow" class="arr" /></a>
+            ) : latestPast && (
               <a class="btn btn-outline" href={latestPast.urls.home} style="margin-top: 10px; align-self: flex-start;">See the {latestPast.year} Program <Icon name="arrow" class="arr" /></a>
             )}
           </div>

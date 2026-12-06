@@ -386,8 +386,10 @@ body { margin: 0; }
 .edition-meta dt { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #9FB3D9; }
 .edition-meta dd { font-family: var(--font-display); font-weight: 500; font-size: 17px; color: #FFFFFF; }
 
-.edition-nav { background: var(--mist); border-bottom: 1px solid var(--rule); }
-.edition-nav ul { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.edition-nav { --surface: var(--mist); background: var(--mist); border-bottom: 1px solid var(--rule); }
+/* One row; on phones it scrolls sideways with faded edges, like the archive tabs (section 11) */
+.edition-nav ul { display: flex; flex-wrap: nowrap; gap: 0 8px; padding-bottom: 1px; margin-bottom: -1px; }
+.edition-nav li { flex: none; }
 .edition-nav a {
   position: relative; display: inline-flex; align-items: center; min-height: 54px; padding: 0 14px;
   font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: .09em; text-transform: uppercase;
@@ -670,12 +672,15 @@ body { margin: 0; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .tabs {
   display: flex; flex-wrap: nowrap; gap: 0 6px; border-bottom: 1px solid var(--line);
+}
+.tabs, .edition-nav ul {
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
   scroll-snap-type: inline proximity; scroll-padding-inline: 2.5rem;
 }
-.tabs::-webkit-scrollbar { display: none; }
+.tabs::-webkit-scrollbar, .edition-nav ul::-webkit-scrollbar { display: none; }
+.edition-nav li { scroll-snap-align: start; }
 @supports (animation-timeline: scroll()) {
-  .tabs {
+  .tabs, .edition-nav ul {
     --fade-size: 2.5rem;
     mask:
       linear-gradient(black, black) no-clip subtract,
@@ -692,7 +697,7 @@ body { margin: 0; }
 }
 /* Older browsers: soft edge shadows drawn with backgrounds instead */
 @supports not (animation-timeline: scroll()) {
-  .tabs {
+  .tabs, .edition-nav ul {
     background:
       linear-gradient(to right, var(--surface, #FFFFFF) 30%, transparent) left / 2.5rem 100% no-repeat local,
       linear-gradient(to left, var(--surface, #FFFFFF) 30%, transparent) right / 2.5rem 100% no-repeat local,
@@ -733,6 +738,18 @@ body { margin: 0; }
 .agenda li.is-break .what strong { font-weight: 500; color: var(--muted-c); }
 .kind { font-family: var(--font-mono); font-size: 11.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-c); white-space: nowrap; }
 .kind-key { color: #FFFFFF; background: var(--ink-c); padding: 4px 8px; border-radius: 2px; }
+.agenda .room { font-family: var(--font-mono); font-size: 13px; letter-spacing: .02em; }
+.who-link { color: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.who-link:hover { color: var(--link-c); text-decoration-color: currentColor; }
+
+/* Program page (made from the yearly Sheet) */
+.jump-links ul { gap: 8px 28px; }
+.bio-talk { font-family: var(--font-display); font-weight: 600; font-size: 16px; line-height: 1.35; color: var(--ink-c); }
+.team > li:target .bio-card { outline: 3px solid var(--amber); outline-offset: 3px; }
+.poster-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); column-gap: clamp(20px, 3vw, 40px); border-top: 2px solid var(--ink-c); }
+.poster-list li { display: flex; flex-direction: column; gap: 3px; padding: 16px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.poster-list strong { font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--ink-c); text-wrap: pretty; }
+.poster-list span { font-size: 15px; line-height: 1.45; color: var(--muted-c); }
 
 /* 12 Forms ---------------------------------------------------------------- */
 .form { display: grid; gap: 22px; }

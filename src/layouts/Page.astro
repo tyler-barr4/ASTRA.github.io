@@ -7,7 +7,7 @@
      title        page title shown in the browser tab, e.g. "About"
      description  one sentence for search engines and link previews
      current      which menu item to mark (see Header.astro)
-     edition      'overview' | 'abstracts' | 'register' adds the next-workshop banner
+     edition      'overview' | 'abstracts' | 'register' | 'program' adds the next-workshop banner
      archiveYear  the year, on a past-workshop archive page
      mainClass    extra class on <main>, e.g. "theme-archive"
      labels       search engine labels for this page (see siteLabel and eventLabel in lib/data.js)
@@ -23,7 +23,7 @@ interface Props {
   title: string;
   description?: string;
   current?: string;
-  edition?: 'overview' | 'abstracts' | 'register';
+  edition?: 'overview' | 'abstracts' | 'register' | 'program';
   archiveYear?: number;
   mainClass?: string;
   labels?: object[];

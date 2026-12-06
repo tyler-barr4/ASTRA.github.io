@@ -14,6 +14,11 @@ const editionTexts = import.meta.glob('../data/editions/*.yaml', {
   eager: true,
 });
 
+// Programs published from the yearly Google Sheet ("Update website"): one file per year,
+// with the speakers' photos in src/assets/speakers/<year>/. Never edited by hand.
+const programFiles = import.meta.glob('../data/program/*.json', { eager: true, import: 'default' });
+const speakerPhotos = import.meta.glob('../assets/speakers/*/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
+
 /* ---- Links ------------------------------------------------------------------
    Links to the site's own pages and files are written with link('about/')
    instead of '/about/', so they still work if the site is ever served from a
@@ -147,6 +152,60 @@ function sponsorGroups(groups) {
   }));
 }
 
+/* A program published from the Sheet, in the same shape as one written in an edition file,
+   plus the speakers' photos and bios, panels and posters. Undefined when there is none. */
+function publishedProgram(year) {
+  const raw = programFiles[`../data/program/${year}.json`];
+  if (!raw || list(raw.days).length === 0) return undefined;
+  const speakers = list(raw.speakers).map((person) => ({
+    id: text(person.id),
+    name: text(person.name),
+    org: text(person.org),
+    role: text(person.role),
+    talk: text(person.talk),
+    bio: text(person.bio).split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean),
+    photo: person.photo ? speakerPhotos[`../assets/speakers/${year}/${text(person.photo)}`] : undefined,
+    initials: initials(person.name),
+  }));
+  const withCard = new Set(speakers.map((person) => person.id));
+  const people = (entries) => list(entries).map((entry) => ({
+    name: text(entry.name),
+    org: text(entry.org),
+    speaker: withCard.has(text(entry.speaker)) ? text(entry.speaker) : '',
+  }));
+  const days = list(raw.days).map((day, index) => ({
+    button: `Day ${index + 1}`,
+    title: text(day.title),
+    theme: text(day.theme),
+    sessions: list(day.sessions).map((session) => {
+      const who = people(session.people);
+      return {
+        time: text(session.time),
+        title: text(session.title),
+        kind: text(session.kind) || 'Session',
+        people: who,
+        who: who.map((person) => (person.org ? `${person.name}, ${person.org}` : person.name)).join(' · '),
+        moderator: text(session.moderator),
+        room: text(session.room),
+      };
+    }),
+  }));
+  return {
+    program: { status: 'Published', timezone: text(raw.timezone), days },
+    speakers,
+    panels: days.flatMap((day) => day.sessions)
+      .filter((session) => session.kind === 'Panel' && session.people.length > 0)
+      .map((session) => ({
+        label: '',
+        title: session.title,
+        panelists: session.people.map((person) => ({ name: person.name, org: person.org, speaker: person.speaker })),
+        people: '',
+        moderator: session.moderator,
+      })),
+    posters: list(raw.posters).map((poster) => ({ name: text(poster.name), org: text(poster.org), title: text(poster.title) })),
+  };
+}
+
 function readEdition(path, source) {
   const file = 'src/data/editions/' + path.split('/').pop();
   const raw = readYaml(file, source);
@@ -157,6 +216,7 @@ function readEdition(path, source) {
 
   const abstracts = raw.abstracts ?? {};
   const registration = raw.registration ?? {};
+  const published = publishedProgram(year);
 
   return {
     year,
@@ -204,7 +264,8 @@ function readEdition(path, source) {
       checkoutEmbed: text(registration.checkout_embed),
     },
 
-    program: {
+    programPublished: Boolean(published),
+    program: published?.program ?? {
       status: text(raw.program?.status) || 'To be announced',
       timezone: text(raw.program?.timezone),
       days: list(raw.program?.days).map((day) => ({
@@ -218,20 +279,23 @@ function readEdition(path, source) {
             title: text(session.title),
             who: text(session.who),
             moderator: text(session.moderator),
+            room: text(session.room),
+            people: [],
             kind,
           };
         }),
       })),
     },
 
-    speakers: list(raw.speakers).map((person) => ({
+    speakers: published?.speakers ?? list(raw.speakers).map((person) => ({
       name: text(person.name),
       org: text(person.org),
       talk: text(person.talk),
       photo: text(person.photo),
       initials: initials(person.name),
     })),
-    panels: list(raw.panels).map((panel) => ({
+    posters: published?.posters ?? [],
+    panels: published?.panels ?? list(raw.panels).map((panel) => ({
       label: text(panel.label),
       title: text(panel.title),
       // Each panelist is "Name, Organization"
@@ -266,6 +330,7 @@ function readEdition(path, source) {
             home: link(`${year}/`),
             abstracts: link(`${year}/call-for-abstracts/`),
             registration: link(`${year}/registration/`),
+            program: published ? link(`${year}/program/`) : '',
           }
         : { home: link(`past-workshops/${year}/`) },
   };

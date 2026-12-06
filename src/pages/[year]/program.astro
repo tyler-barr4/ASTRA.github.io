@@ -1,0 +1,163 @@
+---
+/* =============================================================================
+   NEXT WORKSHOP · PROGRAM   (address: /2027/program/)
+   Made from the Program tab of that year's Google Sheet: ticking "Update
+   website" there writes src/data/program/<year>.json and the speakers' photos
+   (src/assets/speakers/<year>/). The page only exists once that has happened.
+   1. Title          and links to the parts of the page
+   2. Schedule       day buttons and sessions; a speaker's name links to their card
+   3. Speakers       photo, talk and bio, for those who agreed to show them
+   4. Panels         from the Panel sessions
+   5. Posters        every accepted poster
+   ============================================================================= */
+import { Image } from 'astro:assets';
+import Page from '../../layouts/Page.astro';
+import Icon from '../../components/Icon.astro';
+import Schedule from '../../components/Schedule.astro';
+import { upcoming, eventLabel } from '../../lib/data.js';
+
+export function getStaticPaths() {
+  return upcoming.programPublished ? [{ params: { year: String(upcoming.year) } }] : [];
+}
+
+const ROLES: Record<string, { label: string; rank: number }> = {
+  Keynote: { label: 'Keynote Speaker', rank: 0 },
+  Talk: { label: 'Speaker', rank: 1 },
+  Panelist: { label: 'Panelist', rank: 2 },
+  Poster: { label: 'Poster Presenter', rank: 3 },
+};
+const role = (person: { role: string }) => ROLES[person.role] ?? { label: 'Speaker', rank: 1 };
+// Keynotes first, then talks, panelists and poster presenters, each in program order
+const speakers = upcoming.speakers
+  .map((person, order) => ({ person, order }))
+  .sort((a, b) => role(a.person).rank - role(b.person).rank || a.order - b.order)
+  .map(({ person }) => person);
+const { panels, posters } = upcoming;
+
+const parts = [
+  { id: 'schedule', label: 'Schedule' },
+  speakers.length > 0 && { id: 'speakers', label: 'Speakers' },
+  panels.length > 0 && { id: 'panels', label: 'Panels' },
+  posters.length > 0 && { id: 'posters', label: 'Posters' },
+].filter(Boolean) as { id: string; label: string }[];
+---
+<Page
+  title={`Program · ${upcoming.name}`}
+  description={`${upcoming.name} program: schedule, speakers${panels.length ? ', panels' : ''}${posters.length ? ' and posters' : ''}.`}
+  current="program"
+  edition="program"
+  labels={[eventLabel(upcoming, new URL(Astro.url.pathname, Astro.site).href)]}
+>
+  <!-- 1. Title -->
+  <section class="section">
+    <div class="container stack-lg" style="gap: clamp(32px, 4vw, 52px);">
+      <div class="stack" style="gap: 14px;">
+        <p class="label">{upcoming.name}</p>
+        <h1 class="display display-sm">Program</h1>
+        {parts.length > 1 && (
+          <nav class="jump-links" aria-label="On this page">
+            <ul class="cluster">
+              {parts.map((part) => <li><a class="arrow-link" href={`#${part.id}`}>{part.label}</a></li>)}
+            </ul>
+          </nav>
+        )}
+      </div>
+
+      <!-- 2. Schedule -->
+      <div class="stack-lg" id="schedule" role="region" aria-label="Schedule">
+        <Schedule program={upcoming.program} linkSpeakers />
+        <p class="small muted">The schedule may change before the workshop. This page always shows the latest version.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Speakers -->
+  {speakers.length > 0 && (
+    <section class="section band-mist" id="speakers" aria-labelledby="speakers-title">
+      <div class="container stack-lg">
+        <h2 class="h2" id="speakers-title">Speakers</h2>
+        <ul class="team">
+          {speakers.map((person) => (
+            <li id={`speaker-${person.id}`}>
+              <article class="bio-card" aria-labelledby={`speaker-name-${person.id}`}>
+                {person.photo
+                  ? <Image src={person.photo} alt={`Portrait of ${person.name}`} width={140} densities={[1, 2]} loading="lazy" />
+                  : <span class="avatar" aria-hidden="true">{person.initials}</span>}
+                <header>
+                  <h3 class="h3" id={`speaker-name-${person.id}`} translate="no">{person.name}</h3>
+                  <p class="bio-role">{role(person).label}</p>
+                  {person.org && <p class="muted small">{person.org}</p>}
+                </header>
+                {(person.talk || person.bio.length > 0) && (
+                  <div class="bio-text">
+                    {person.talk && <p class="bio-talk">{person.talk}</p>}
+                    {person.bio.length > 0 && <p>{person.bio[0]}</p>}
+                    {person.bio.length > 1 && (
+                      <details class="bio-more">
+                        <summary>Read full bio<span class="visually-hidden"> of {person.name}</span></summary>
+                        {person.bio.slice(1).map((paragraph) => <p>{paragraph}</p>)}
+                      </details>
+                    )}
+                  </div>
+                )}
+              </article>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- 4. Panels -->
+  {panels.length > 0 && (
+    <section class="section" id="panels" aria-labelledby="panels-title">
+      <div class="container stack-lg">
+        <h2 class="h2" id="panels-title">Panels</h2>
+        <div class="cols-3">
+          {panels.map((panel) => (
+            <article class="card">
+              <h3 class="h3">{panel.title}</h3>
+              <ul class="panelists">
+                {panel.panelists.map((person) => (
+                  <li>
+                    <strong>{person.speaker ? <a class="who-link" href={`#speaker-${person.speaker}`}>{person.name}</a> : person.name}</strong>
+                    {person.org && <span>{person.org}</span>}
+                  </li>
+                ))}
+              </ul>
+              {panel.moderator && <p class="small">Moderator: {panel.moderator}</p>}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- 5. Posters -->
+  {posters.length > 0 && (
+    <section class:list={['section', { 'band-mist': panels.length > 0 }]} id="posters" aria-labelledby="posters-title">
+      <div class="container stack-lg">
+        <h2 class="h2" id="posters-title">Posters</h2>
+        <ul class="poster-list">
+          {posters.map((poster) => (
+            <li>
+              <strong>{poster.title}</strong>
+              <span>{poster.org ? `${poster.name}, ${poster.org}` : poster.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <section class="section-tight">
+    <div class="container cluster" style="justify-content: space-between;">
+      <a class="arrow-link" href={upcoming.urls.home}><Icon name="back" /> {upcoming.name} Overview</a>
+      <a class="arrow-link" href={upcoming.urls.registration}>Registration <Icon name="arrow" /></a>
+    </div>
+  </section>
+
+  <script>
+    import '../../scripts/tabs.js';
+  </script>
+</Page>

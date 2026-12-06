@@ -31,6 +31,7 @@ const year = new Date().getFullYear();
         <li><a href={upcoming.urls.home}>Workshop Overview</a></li>
         <li><a href={upcoming.urls.abstracts}>Call for Abstracts</a></li>
         <li><a href={upcoming.urls.registration}>Registration</a></li>
+        {upcoming.urls.program && <li><a href={upcoming.urls.program}>Program</a></li>}
       </ul>
     </div>
 

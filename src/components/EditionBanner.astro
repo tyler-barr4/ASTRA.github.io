@@ -6,7 +6,7 @@ import Plate from './Plate.astro';
 import { upcoming } from '../lib/data.js';
 
 interface Props {
-  current: 'overview' | 'abstracts' | 'register';
+  current: 'overview' | 'abstracts' | 'register' | 'program';
 }
 const { current } = Astro.props;
 const here = (id: string) => (current === id ? 'page' : undefined);
@@ -37,6 +37,18 @@ const here = (id: string) => (current === id ? 'page' : undefined);
       <li><a href={upcoming.urls.home} aria-current={here('overview')}>Overview</a></li>
       <li><a href={upcoming.urls.abstracts} aria-current={here('abstracts')}><span class="wide-only">Call for&nbsp;</span>Abstracts</a></li>
       <li><a href={upcoming.urls.registration} aria-current={here('register')}>Registration</a></li>
+      {upcoming.urls.program && <li><a href={upcoming.urls.program} aria-current={here('program')}>Program</a></li>}
     </ul>
   </div>
 </nav>
+
+<script>
+  // On phones the menu row scrolls sideways: start with the current page's link in view
+  // (scrolls only the row, never the page)
+  const current = document.querySelector('.edition-nav [aria-current="page"]');
+  const row = current?.closest('ul');
+  if (current && row) {
+    const overflow = current.getBoundingClientRect().right - row.getBoundingClientRect().right;
+    if (overflow > 0) row.scrollLeft += overflow + 40;
+  }
+</script>

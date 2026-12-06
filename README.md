@@ -18,6 +18,7 @@ Most changes are a few lines in one text file and can be made right on GitHub.
 | ASTRA 2027 Overview | `/2027/` | `editions/2027.yaml` |
 | Call for Abstracts | `/2027/call-for-abstracts/` | `editions/2027.yaml` |
 | Registration | `/2027/registration/` | `editions/2027.yaml` |
+| Program | `/2027/program/` | `program/2027.json`, written by the Google Sheet's "Update website" (the page appears after the first update) |
 | Sponsorship | `/sponsorship/` | `editions/2027.yaml` and past years' sponsors |
 | Past Workshops | `/past-workshops/` | every file with `status: past` |
 | ASTRA 2026 Archive | `/past-workshops/2026/` | `editions/2026.yaml` |
@@ -31,8 +32,9 @@ The year pages are made from the data files, so adding `2028.yaml` adds the
 ```
 src/data/site.yaml          names, contacts, hosts, topics, announcement bar, forms
 src/data/editions/*.yaml    one file per workshop year
+src/data/program/           programs published from the yearly Google Sheet (not edited by hand)
 public/                     images and files served as they are (photos, logos, PDFs)
-src/assets/                 ASTRA logos
+src/assets/                 ASTRA logos, organizer portraits, lab logos, speakers' photos from the Sheet
 src/pages/                  one file per page
 src/components/             header, footer, forms and other shared pieces
 src/styles/astra.css        all of the styling

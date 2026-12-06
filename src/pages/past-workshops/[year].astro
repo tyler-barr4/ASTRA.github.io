@@ -11,6 +11,8 @@ import Page from '../../layouts/Page.astro';
 import Plate from '../../components/Plate.astro';
 import Icon from '../../components/Icon.astro';
 import SponsorTiers from '../../components/SponsorTiers.astro';
+import Schedule from '../../components/Schedule.astro';
+import { Image } from 'astro:assets';
 import { site, upcoming, pastEditions, link, eventLabel } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -24,7 +26,6 @@ const tabs = [
   { id: 'recordings', label: 'Recordings' },
   { id: 'sponsors', label: 'Sponsors' },
 ];
-const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kind');
 ---
 <Page
   title={`${edition.name} Archive`}
@@ -102,39 +103,7 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
       <div class="tab-panels">
         <!-- Program -->
         <div role="tabpanel" id="panel-program" aria-labelledby="tab-program">
-          <div class="stack-lg">
-            <div class="cluster" style="justify-content: space-between;">
-              <div class="pills" role="group" aria-label="Choose a day" data-days>
-                {edition.program.days.map((day, index) => (
-                  <button class="pill" type="button" data-day={`day-${index + 1}`} aria-pressed={index === 0 ? 'true' : 'false'}>{day.button}</button>
-                ))}
-              </div>
-              {edition.program.timezone && <span class="mono muted">{edition.program.timezone}</span>}
-            </div>
-            <div class="day-panels">
-              {edition.program.days.map((day, index) => (
-                <div class="stack-lg" id={`day-${index + 1}`} hidden={index === 0 ? undefined : 'until-found'}>
-                  <div class="stack" style="gap: 6px;">
-                    <p class="label">{day.title}</p>
-                    <h2 class="h2">{day.theme}</h2>
-                  </div>
-                  <ol class="agenda">
-                    {day.sessions.map((session) => (
-                      <li class={session.kind === 'Break' ? 'is-break' : undefined}>
-                        <span class="time">{session.time}</span>
-                        <span class="what">
-                          <strong>{session.title}</strong>
-                          {session.who && <span>{session.who}</span>}
-                          {session.moderator && <span>Moderator: {session.moderator}</span>}
-                        </span>
-                        {session.kind !== 'Break' && <span class={kindClass(session.kind)}>{session.kind}</span>}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </div>
-          </div>
+          <Schedule program={edition.program} />
         </div>
 
         <!-- Speakers and panels -->
@@ -145,7 +114,11 @@ const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kin
               <ul class="people" style="grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));">
                 {edition.speakers.map((person) => (
                   <li class="person">
-                    <span class="avatar" aria-hidden="true">{person.photo ? <img src={link(person.photo)} alt="" loading="lazy" /> : person.initials}</span>
+                    <span class="avatar" aria-hidden="true">{
+                      !person.photo ? person.initials
+                      : typeof person.photo === 'string' ? <img src={link(person.photo)} alt="" loading="lazy" />
+                      : <Image src={person.photo} alt="" width={56} densities={[1, 2]} loading="lazy" />
+                    }</span>
                     <span class="person-text"><strong>{person.name}</strong><span>{person.org}</span>{person.talk && <em>{person.talk}</em>}</span>
                   </li>
                 ))}

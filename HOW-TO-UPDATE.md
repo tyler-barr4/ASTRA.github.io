@@ -314,6 +314,9 @@ time.
    its `panelists` as "Name, Organization" and a `moderator`),
    `recordings_note`, `recordings` and `sponsors`. The abstracts, registration
    and sponsorship sections can stay; they are ignored for past years.
+   If the 2027 program was published from the Sheet ("Update website"), the
+   archive uses it, with the speakers' photos, so skip `program`, `speakers`
+   and `panels`.
 3. **Update the announcement bar** in `site.yaml` (`bold: ASTRA 2028`,
    `link: /2028/`).
 
@@ -347,6 +350,12 @@ says it is not open yet.
 
 Day-to-day work (accepting abstracts, adding invited speakers, checking who is
 missing what) happens in the Sheet; its Start here tab walks through it.
+
+The program is made in the Sheet too: fill in its **Program** tab and tick
+**Update website**. That creates the next workshop's Program page
+(`/2027/program/`) with the schedule, speakers, panels and posters, and adds
+it to the menus. It needs a GitHub key saved in the script once; see
+[Update website](google-apps-script/README.md#update-website).
 
 ## 12. Use a custom domain
 

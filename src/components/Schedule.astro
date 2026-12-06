@@ -1,0 +1,81 @@
+---
+/* PROGRAM SCHEDULE (the next workshop's Program page and every archive page)
+   Day buttons, then one list of sessions per day. Days that are not showing
+   use hidden="until-found", so the browser's find-in-page still searches them
+   and opens the right day (scripts/tabs.js keeps the buttons in step).
+   A speaker's name links to their card when the page has one. */
+interface Props {
+  program: {
+    timezone: string;
+    days: {
+      button: string;
+      title: string;
+      theme: string;
+      sessions: {
+        time: string;
+        title: string;
+        kind: string;
+        who: string;
+        people: { name: string; org: string; speaker?: string }[];
+        moderator: string;
+        room: string;
+      }[];
+    }[];
+  };
+  // Speaker cards on this page have the id "speaker-<id>"
+  linkSpeakers?: boolean;
+}
+const { program, linkSpeakers = false } = Astro.props;
+const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kind');
+const many = program.days.length > 1;
+---
+<div class="stack-lg">
+  {(many || program.timezone) && (
+    <div class="cluster" style="justify-content: space-between;">
+      {many && (
+        <div class="pills" role="group" aria-label="Choose a day" data-days>
+          {program.days.map((day, index) => (
+            <button class="pill" type="button" data-day={`day-${index + 1}`} aria-pressed={index === 0 ? 'true' : 'false'}>{day.button}</button>
+          ))}
+        </div>
+      )}
+      {program.timezone && <span class="mono muted">{program.timezone}</span>}
+    </div>
+  )}
+  <div class="day-panels">
+    {program.days.map((day, index) => (
+      <div class="stack-lg" id={`day-${index + 1}`} hidden={index === 0 ? undefined : 'until-found'}>
+        <div class="stack" style="gap: 6px;">
+          {day.theme ? <p class="label">{day.title}</p> : null}
+          <h2 class="h2">{day.theme || day.title}</h2>
+        </div>
+        <ol class="agenda">
+          {day.sessions.map((session) => (
+            <li class={session.kind === 'Break' ? 'is-break' : undefined}>
+              <span class="time">{session.time}</span>
+              <span class="what">
+                <strong>{session.title}</strong>
+                {session.people.length > 0 ? (
+                  <span>
+                    {session.people.map((person, i) => (
+                      <Fragment>
+                        {i > 0 && ' · '}
+                        {linkSpeakers && person.speaker
+                          ? <a class="who-link" href={`#speaker-${person.speaker}`}>{person.name}</a>
+                          : person.name}
+                        {person.org && `, ${person.org}`}
+                      </Fragment>
+                    ))}
+                  </span>
+                ) : session.who && <span>{session.who}</span>}
+                {session.moderator && <span>Moderator: {session.moderator}</span>}
+                {session.room && <span class="room">{session.room}</span>}
+              </span>
+              {session.kind !== 'Break' && <span class={kindClass(session.kind)}>{session.kind}</span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+</div>

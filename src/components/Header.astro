@@ -14,14 +14,14 @@ import markColor from '../assets/logo-mark.png';
 import { site, upcoming, pastEditions, link, announcementHref, shortWhenWhere } from '../lib/data.js';
 
 interface Props {
-  current?: 'home' | 'about' | 'edition' | 'abstracts' | 'register' | 'sponsors' | 'past' | 'archive' | 'contact';
+  current?: 'home' | 'about' | 'edition' | 'abstracts' | 'register' | 'program' | 'sponsors' | 'past' | 'archive' | 'contact';
   archiveYear?: number;
 }
 const { current = 'home', archiveYear } = Astro.props;
 
 // aria-current="page" on the link for the page being viewed
 const here = (id: string) => (current === id ? 'page' : undefined);
-const inEdition = ['edition', 'abstracts', 'register'].includes(current);
+const inEdition = ['edition', 'abstracts', 'register', 'program'].includes(current);
 const inPast = ['past', 'archive'].includes(current);
 ---
 <a class="skip-link" href="#main">Skip to Content</a>
@@ -90,6 +90,7 @@ const inPast = ['past', 'archive'].includes(current);
                       <li><a href={upcoming.urls.home} aria-current={here('edition')}>Workshop Overview</a></li>
                       <li><a href={upcoming.urls.abstracts} aria-current={here('abstracts')}>Call for Abstracts</a></li>
                       <li><a href={upcoming.urls.registration} aria-current={here('register')}>Registration</a></li>
+                      {upcoming.urls.program && <li><a href={upcoming.urls.program} aria-current={here('program')}>Program and Speakers</a></li>}
                     </ul>
                   </div>
                   <div class="subnav-col">
