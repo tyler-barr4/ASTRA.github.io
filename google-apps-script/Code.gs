@@ -734,7 +734,8 @@ function runChecks() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return;
   try {
-    checkAll_(context_());
+    const ctx = context_();
+    if (!runPendingActions_(ctx)) checkAll_(ctx);
   } finally {
     lock.releaseLock();
   }
@@ -769,7 +770,7 @@ function onSheetEdit(e) {
     } else if (name === TAB.registrations) {
       checkAll_(ctx); // a pasted export marks people Registered right away
     } else {
-      startTabEdited_(ctx, e);
+      runPendingActions_(ctx);
     }
   } finally {
     lock.releaseLock();
@@ -788,23 +789,30 @@ const ACTIONS = {
   },
 };
 
-function startTabEdited_(ctx, e) {
-  if (e.range.getNumRows() !== 1 || e.range.getNumColumns() !== 1 || e.range.getColumn() !== 2) return;
-  if (!isTrue_(e.range.getValue())) return;
-  const sheet = e.range.getSheet();
-  const label = String(sheet.getRange(e.range.getRow(), 1).getValue()).trim();
-  const action = ACTIONS[label];
-  if (!action) return;
-  const result = sheet.getRange(e.range.getRow(), 4);
-  result.setValue('Working on it…');
-  SpreadsheetApp.flush();
-  try {
-    result.setValue(action(ctx));
-  } catch (error) {
-    console.error(error.stack || error);
-    result.setValue('Stopped with a problem: ' + (error.message || error));
-  }
-  e.range.setValue(false);
+// Runs every ticked action box on the Start here tab, writes its result and unticks it.
+// Called on any edit of that tab and by the timer: when edits come quickly, Google can
+// skip the edit trigger for one of them, and then the next check still picks the tick up.
+function runPendingActions_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.start);
+  if (!sheet || sheet.getLastRow() < 1) return 0;
+  const lines = sheet.getRange(1, 1, sheet.getLastRow(), 2).getValues();
+  let ran = 0;
+  lines.forEach((line, i) => {
+    const action = ACTIONS[String(line[0]).trim()];
+    if (!action || !isTrue_(line[1])) return;
+    const result = sheet.getRange(i + 1, 4);
+    result.setValue('Working on it…');
+    SpreadsheetApp.flush();
+    try {
+      result.setValue(action(ctx));
+    } catch (error) {
+      console.error(error.stack || error);
+      result.setValue('Stopped with a problem: ' + (error.message || error));
+    }
+    sheet.getRange(i + 1, 2).setValue(false);
+    ran += 1;
+  });
+  return ran;
 }
 
 function sendReminders_(ctx) {

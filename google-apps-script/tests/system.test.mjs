@@ -371,6 +371,13 @@ test('reminders from the Start here tab', () => {
   assert.equal(g.mail.length, 2);
   g.edit('Start here', rowOf('Check everything now'), 2, true);
   assert.match(start.get(rowOf('Check everything now'), 4), /^Done at/);
+
+  // A tick whose edit trigger never came is picked up by the next timer run
+  start.set(rowOf('Check everything now'), 4, '');
+  start.set(rowOf('Check everything now'), 2, true);
+  g.call('runChecks');
+  assert.match(start.get(rowOf('Check everything now'), 4), /^Done at/);
+  assert.equal(start.get(rowOf('Check everything now'), 2), false);
 });
 
 test('edited email wording and settings are used', () => {
