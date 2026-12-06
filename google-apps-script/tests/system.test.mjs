@@ -243,8 +243,8 @@ test('portal: talk speaker uploads everything, registers and gets one All set em
   // Registration export pasted by an organizer (different case, extra columns)
   const reg = g.tab('Registrations');
   reg.set(3, 1, 'Order'); reg.set(3, 2, 'Buyer email');
-  reg.set(4, 1, '1001'); reg.set(4, 2, 'ADA@example.org ');
-  g.call('runChecks');
+  reg.set(4, 1, '1001');
+  g.edit('Registrations', 4, 2, 'ADA@example.org '); // the paste itself updates everyone, no wait for the timer
   row = g.people()[0];
   assert.equal(row.Registered, true);
   assert.equal(row.Status, 'Complete');
@@ -383,7 +383,10 @@ test('contact and sponsorship messages get their own tabs', () => {
   const g = ready();
   g.form({ form: 'Contact', page: 'x', website: '', name: 'Sam', email: 'sam@example.org', topic: 'General question', message: 'Hello' });
   g.form({ form: 'Sponsorship', page: 'x', website: '', organization: 'Orbital Co', name: 'Lee', email: 'lee@example.org', message: 'Interested' });
-  assert.deepEqual(g.tab('Contact').cells[0], ['Received', 'name', 'email', 'topic', 'message', 'page']);
+  assert.deepEqual(g.tab('Contact').cells[0], ['Received', 'Name', 'Email', 'Topic', 'Message', 'Page']);
+  assert.deepEqual(g.book().getSheets().map((s) => s.getName()).slice(-2), ['Contact', 'Sponsorship'], 'message tabs go after the others');
+  assert.deepEqual(g.tab('Sponsorship').cells[0], ['Received', 'Organization', 'Name', 'Email', 'Message', 'Page']);
+  assert.equal(g.tab('Contact').cells[1][5], 'x');
   assert.equal(g.tab('Contact').cells[1][4], 'Hello');
   assert.equal(g.tab('Sponsorship').cells[1][1], 'Orbital Co');
   assert.equal(g.mail.at(-1).subject, 'New sponsorship inquiry from Lee');

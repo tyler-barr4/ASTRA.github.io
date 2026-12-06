@@ -183,7 +183,8 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
     getSheets() { return this.sheets.slice(); }
     getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
-    insertSheet(name) { const s = new Sheet(name, this); this.sheets.push(s); return s; }
+    insertSheet(name, index) { const s = new Sheet(name, this); this.sheets.splice(index === undefined ? this.sheets.length : index, 0, s); return s; }
+    getNumSheets() { return this.sheets.length; }
     setSpreadsheetTimeZone() { return this; }
   }
   const books = {};

@@ -721,7 +721,7 @@ function onSheetEdit(e) {
   if (!e || !e.range) return;
   const sheet = e.range.getSheet();
   const name = sheet.getName();
-  if (name !== TAB.people && name !== TAB.start) return;
+  if (name !== TAB.people && name !== TAB.start && name !== TAB.registrations) return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return;
   try {
@@ -731,6 +731,8 @@ function onSheetEdit(e) {
       const first = Math.max(e.range.getRow(), 2);
       const last = e.range.getRow() + e.range.getNumRows() - 1;
       table_(ctx).rows.filter((row) => row._row >= first && row._row <= last).forEach((row) => processRow_(ctx, row));
+    } else if (name === TAB.registrations) {
+      checkAll_(ctx); // a pasted export marks people Registered right away
     } else {
       startTabEdited_(ctx, e);
     }
@@ -849,19 +851,35 @@ function receiveAbstract_(ctx, p) {
 }
 
 // Contact and sponsorship messages: one tab per form, a column per field
+// Contact and sponsorship tabs: readable column names, in the order of the form
+const MESSAGE_FIELDS = { organization: 'Organization', name: 'Name', email: 'Email', topic: 'Topic', message: 'Message' };
+
+function fieldLabel_(key) {
+  return MESSAGE_FIELDS[key] || (key.charAt(0).toUpperCase() + key.slice(1)).replace(/_/g, ' ');
+}
+
 function receiveMessage_(ctx, form, p) {
-  const fields = Object.keys(p).filter((key) => ['form', 'website', 'page'].indexOf(key) === -1);
+  const order = Object.keys(MESSAGE_FIELDS);
+  const rank = (key) => (order.indexOf(key) === -1 ? order.length : order.indexOf(key));
+  const keys = Object.keys(p)
+    .filter((key) => ['form', 'website', 'page'].indexOf(key) === -1 && /^[a-z_]{1,40}$/.test(key))
+    .sort((a, b) => rank(a) - rank(b));
+  const labelled = {};
+  keys.forEach((key) => { labelled[fieldLabel_(key).toLowerCase()] = clean_(p[key]); });
+  labelled.page = clean_(p.page);
+
   let sheet = ctx.book.getSheetByName(form);
   if (!sheet) {
-    sheet = ctx.book.insertSheet(form);
-    sheet.getRange(1, 1, 1, 2).setValues([['Received', 'page']]).setFontWeight('bold');
+    sheet = ctx.book.insertSheet(form, ctx.book.getNumSheets()); // after the other tabs
+    sheet.getRange(1, 1, 1, 2).setValues([['Received', 'Page']]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
   const width = Math.max(sheet.getLastColumn(), 1);
   let headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(String).filter(Boolean);
-  const missing = fields.filter((name) => headers.indexOf(name) === -1);
+  const lower = headers.map((header) => header.toLowerCase());
+  const missing = keys.map(fieldLabel_).filter((label) => lower.indexOf(label.toLowerCase()) === -1);
   if (missing.length) {
-    const pageAt = headers.indexOf('page');
+    const pageAt = lower.indexOf('page');
     if (pageAt === -1) {
       headers = headers.concat(missing);
     } else {
@@ -870,9 +888,9 @@ function receiveMessage_(ctx, form, p) {
     }
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
   }
-  sheet.appendRow(headers.map((header) => (header === 'Received' ? ctx.now : safe_(clean_(p[header])))));
+  sheet.appendRow(headers.map((header) => (header === 'Received' ? ctx.now : safe_(labelled[header.toLowerCase()] || ''))));
   const who = clean_(p.name) || clean_(p.organization) || 'the website';
-  const body = fields.filter((name) => has_(p[name])).map((name) => name + ': ' + clean_(p[name])).join('\n\n');
+  const body = keys.filter((key) => has_(p[key])).map((key) => fieldLabel_(key) + ': ' + clean_(p[key])).join('\n\n');
   notifyOrganizers_(ctx, 'New ' + (form === 'Contact' ? 'contact message' : 'sponsorship inquiry') + ' from ' + who, body, p.email);
   return { ok: true };
 }
