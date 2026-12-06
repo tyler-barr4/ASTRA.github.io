@@ -1329,6 +1329,7 @@ function publishWebsite_(ctx) {
   const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
   const sessions = data.days.reduce((sum, day) => sum + day.sessions.length, 0);
   if (!changed) return 'Checked at ' + when + '. The website already shows this program.';
+  if (!sessions) return 'Published at ' + when + ': the Program tab is empty, so the website hides its Program page in about 2 minutes.';
   return 'Published at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.';
 }
 

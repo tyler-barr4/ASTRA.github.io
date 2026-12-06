@@ -531,6 +531,14 @@ test('Update website publishes the program, photos and bios in one commit', () =
   assert.equal(after.speakers[0].photo, undefined);
   assert.equal(after.speakers[0].bio, undefined);
 
+  // An emptied Program tab takes the page off the website and drops the photos
+  const program = g.tab('Program');
+  program.cells = program.cells.slice(0, 1);
+  assert.match(tick(g, 'Update website'), /the Program tab is empty, so the website hides its Program page/);
+  assert.equal(g.github.commits.length, 3);
+  assert.deepEqual(JSON.parse(g.github.files['src/data/program/2027.json'].toString('utf8')).days, []);
+  assert.equal(Object.keys(g.github.files).filter((name) => name.startsWith('src/assets/speakers/')).length, 0);
+
   // A refused key is explained in the Last result column
   g.props.GITHUB_TOKEN = 'old-token';
   assert.match(tick(g, 'Update website'), /^Stopped with a problem: GitHub did not accept the key/);
