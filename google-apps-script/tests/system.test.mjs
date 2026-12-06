@@ -110,6 +110,35 @@ test('an abstract becomes a row, with a receipt email and an alert', () => {
   assert.equal(g.people()[1].Role, 'Poster');
 });
 
+test('with the email service key, emails go through it as astraworkshop.org, and Google steps in if it fails', () => {
+  const g = ready();
+  g.props.RESEND_API_KEY = 'good-mail-key';
+  g.form(abstract());
+  assert.equal(g.mail.length, 0, 'nothing through Google');
+  assert.equal(g.resend.sent.length, 2);
+  const [receipt, alert] = g.resend.sent;
+  assert.equal(receipt.from, 'ASTRA Workshop <info@astraworkshop.org>');
+  assert.deepEqual(receipt.to, ['ada@example.org']);
+  assert.match(receipt.subject, /received your abstract for ASTRA 2027/);
+  assert.match(receipt.text, /Reference: A-2027-001/);
+  assert.match(receipt.html, /^<div style=/);
+  assert.equal(receipt.reply_to, 'info@astraworkshop.org');
+  assert.equal(alert.from, 'ASTRA Workshop website <info@astraworkshop.org>');
+  assert.equal(alert.reply_to, 'ada@example.org');
+
+  // The service is down or over its daily limit: Google sends instead
+  g.resend.fail = 429;
+  g.form(abstract({ title: 'Second idea' }));
+  assert.equal(g.resend.sent.length, 2);
+  assert.equal(g.mail.length, 2);
+  assert.match(g.mail[0].subject, /received your abstract/);
+  // A wrong key: Google sends too
+  g.resend.fail = 0;
+  g.props.RESEND_API_KEY = 'old-key';
+  g.form(abstract({ title: 'Third idea' }));
+  assert.equal(g.mail.length, 4);
+});
+
 test('spam and formula-looking text', () => {
   const g = ready();
   g.form(abstract({ website: 'http://spam' }));

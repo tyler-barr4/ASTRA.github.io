@@ -276,6 +276,21 @@ Things to add by hand afterwards, in `src/data/editions/2027.yaml`: the recap,
 stats, news stories, sponsors and anything else listed in
 [HOW-TO-UPDATE.md, section 10](../HOW-TO-UPDATE.md#10-start-a-new-workshop-year).
 
+## Email delivery
+
+Emails are sent through [Resend](https://resend.com) as `info@astraworkshop.org`,
+signed for the astraworkshop.org domain, so they reach inboxes (including
+Embry-Riddle's Outlook) instead of junk. The script uses it when the Script
+property `RESEND_API_KEY` holds a Resend key with sending access. Without the
+key, or if Resend is down or over its free limit (100 emails a day), the email
+goes out through the ASTRA Google account instead.
+
+To make a new key: in Resend open **API Keys > Create API Key**, choose
+**Sending access** and the astraworkshop.org domain, copy it, and paste it in
+the Apps Script editor under **Project Settings > Script Properties** as
+`RESEND_API_KEY`. The domain's Resend records live in Cloudflare DNS; don't
+delete the `resend._domainkey` and `send` records.
+
 ## Limits worth knowing
 
 - A free Google account sends about 100 emails a day. Emails that could not go

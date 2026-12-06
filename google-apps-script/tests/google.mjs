@@ -236,6 +236,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
 
   // ---------------- Email, uploads, cache, locks ----------------
   const mail = [];
+  const resend = { sent: [], fail: 0 }; // the email service
   const MailApp = {
     sendEmail: (message) => {
       if (MailApp.fail) throw new Error(MailApp.fail);
@@ -326,6 +327,12 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const UrlFetchApp = {
     fetch: (url, options) => {
       if (url.startsWith('https://api.github.com/')) return githubFetch(url, options);
+      if (url === 'https://api.resend.com/emails') {
+        if (resend.fail) return response(resend.fail, {}, '{"message":"nope"}');
+        if (options.headers.Authorization !== 'Bearer good-mail-key') return response(401, {}, '{"message":"API key is invalid"}');
+        resend.sent.push(JSON.parse(options.payload));
+        return response(200, {}, '{"id":"m' + resend.sent.length + '"}');
+      }
       if (url.startsWith('https://www.googleapis.com/drive/v3/files/') || url.startsWith('https://lh3.example/')) return driveFetch(url, options);
       if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable')) {
         if (!String(options.headers.Authorization).startsWith('Bearer ')) return response(401, {}, 'no auth');
@@ -429,7 +436,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const tab = (name) => book().getSheetByName(name);
 
   return {
-    clock, mail, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews,
+    clock, mail, resend, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews,
     Folder, File,
     call: (name, ...args) => context[name](...args),
     advance: (minutes) => { clock.now += minutes * 60000; },

@@ -49,6 +49,7 @@ const GITHUB_BRANCH = 'main';
 const NEEDS_KEY = 'Needs the GitHub key first: see "The GitHub key" in google-apps-script/README.md in the website repository.';
 // Name on the website changes it makes (the repository owner's GitHub identity)
 const GITHUB_AUTHOR = { name: 'Tyler Barr', email: '235971253+tyler-barr4@users.noreply.github.com' };
+const MAIL_FROM = 'info@astraworkshop.org'; // sender address when the email service is set up
 
 // Folders made for each workshop year, in this order
 const YEAR_FOLDERS = [
@@ -673,10 +674,6 @@ function sendTemplate_(ctx, name, row) {
 
 function sendMail_(ctx, to, subject, body, options) {
   try {
-    if (MailApp.getRemainingDailyQuota() < 1) {
-      ctx.mailError = 'the daily email limit is reached';
-      return false;
-    }
     const message = {
       to: to,
       subject: subject,
@@ -686,6 +683,17 @@ function sendMail_(ctx, to, subject, body, options) {
     };
     const replyTo = (options && options.replyTo) || clean_(ctx.setting('Replies go to'));
     if (EMAIL_RE.test(replyTo)) message.replyTo = replyTo;
+    // The email service signs mail as astraworkshop.org, so it reaches inboxes instead of junk.
+    // Without its key, or if it fails, the email goes out through Google as before.
+    const key = ctx.props.getProperty('RESEND_API_KEY');
+    if (key && serviceMail_(key, message)) {
+      ctx.sent += 1;
+      return true;
+    }
+    if (MailApp.getRemainingDailyQuota() < 1) {
+      ctx.mailError = 'the daily email limit is reached';
+      return false;
+    }
     MailApp.sendEmail(message);
     ctx.sent += 1;
     return true;
@@ -694,6 +702,33 @@ function sendMail_(ctx, to, subject, body, options) {
     console.error('Email to ' + to + ' not sent: ' + ctx.mailError);
     return false;
   }
+}
+
+// Sends through Resend (resend.com). Returns false (and logs why) when it did not go out.
+function serviceMail_(key, message) {
+  const payload = {
+    from: message.name.replace(/["<>,]/g, '') + ' <' + MAIL_FROM + '>',
+    to: message.to.split(',').map((email) => email.trim()).filter(Boolean),
+    subject: message.subject,
+    text: message.body,
+    html: message.htmlBody,
+  };
+  if (message.replyTo) payload.reply_to = message.replyTo;
+  try {
+    const response = UrlFetchApp.fetch('https://api.resend.com/emails', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + key },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true,
+    });
+    const code = response.getResponseCode();
+    if (code < 300) return true;
+    console.warn('The email service answered ' + code + ' for "' + message.subject + '", so Google sends it: ' + response.getContentText().slice(0, 300));
+  } catch (error) {
+    console.warn('The email service could not be reached, so Google sends it: ' + (error && error.message ? error.message : error));
+  }
+  return false;
 }
 
 function notifyOrganizers_(ctx, subject, body, replyTo) {
