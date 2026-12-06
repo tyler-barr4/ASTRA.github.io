@@ -8,7 +8,7 @@
  *     out after a short wait, so a tick can still be undone.
  *   · Accepted people get a private portal link (astraworkshop.org/portal/).
  *     What they upload is renamed and filed in that year's Drive folder:
- *     02 Speakers / Talks | Posters | Panelists | Keynotes / <ID Lastname>.
+ *     02 Speakers / Talks | Posters | Panelists | Keynotes / <Full Name>.
  *   · A pasted registration export marks people as Registered. Once someone
  *     has everything in, their Status turns Complete and they get an
  *     "All set" email.
@@ -244,17 +244,18 @@ function firstName_(name) {
   return clean_(name).split(/\s+/)[0] || 'there';
 }
 
-// The last word of a name, as plain letters and digits, for file and folder names
-function lastName_(name) {
-  const words = clean_(name).split(/\s+/).filter(Boolean);
-  const last = (words[words.length - 1] || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9-]/g, '');
-  return last || 'Speaker';
+// The person's name as typed in the Sheet, made safe for Drive and downloads: "Jane Smith"
+function personName_(row) {
+  const name = clean_(row.name)
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+  return name || 'Speaker ' + row.id;
 }
 
-function fileBase_(row) {
-  return row.id + ' ' + lastName_(row.name);
+// What a person's folder was last filed as, so a new role or a corrected name is noticed
+// without asking Drive on every check
+function filedKey_(row) {
+  return row.role + ' | ' + personName_(row);
 }
 
 function extension_(fileName) {
@@ -513,21 +514,55 @@ function personFolder_(ctx, row) {
     if (folder) return folder;
     throw new Error('No role for ' + row.id);
   }
+  const key = filedKey_(row);
+  if (folder && String(row.filedRole) === key) return folder;
   const roleFolder = childFolder_(speakersFolder_(ctx), role.folder);
   if (!folder) {
-    folder = childFolder_(roleFolder, fileBase_(row));
+    folder = roleFolder.createFolder(freeFolderName_(roleFolder, row, null));
     setCell_(ctx, row, 'folderId', folder.getId());
-    setLink_(ctx, row, 'folder', folder.getName(), folder.getUrl());
-  } else if (row.filedRole !== row.role) {
-    folder.moveTo(roleFolder);
+  } else {
+    if (String(row.filedRole || '').split(' | ')[0] !== row.role) folder.moveTo(roleFolder);
+    const name = freeFolderName_(roleFolder, row, folder);
+    if (folder.getName() !== name) {
+      folder.setName(name);
+      renameFiles_(ctx, row, folder);
+    }
   }
-  if (row.filedRole !== row.role) setCell_(ctx, row, 'filedRole', row.role);
+  setLink_(ctx, row, 'folder', folder.getName(), folder.getUrl());
+  setCell_(ctx, row, 'filedRole', key);
   return folder;
 }
 
-// Files in the person's folder of one kind, like "A-2027-014 Smith - Slides.pdf"
+// "Jane Smith", or "Jane Smith (A-2027-014)" when another Jane Smith already has a folder there
+function freeFolderName_(roleFolder, row, own) {
+  const name = personName_(row);
+  const found = roleFolder.getFoldersByName(name);
+  while (found.hasNext()) {
+    const other = found.next();
+    if (!own || other.getId() !== own.getId()) return name + ' (' + row.id + ')';
+  }
+  return name;
+}
+
+// After a name change, the files follow the folder's new name, in Drive and in the Sheet
+function renameFiles_(ctx, row, folder) {
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed()) continue;
+    const match = / - (Headshot|Bio|Slides|Poster)( \(uploading\))?(\.[A-Za-z0-9]+)$/.exec(file.getName());
+    if (!match) continue;
+    const name = folder.getName() + ' - ' + match[1] + (match[2] || '') + match[3];
+    if (file.getName() === name) continue;
+    file.setName(name);
+    const kind = match[1].toLowerCase();
+    if (ITEMS[kind].file && !match[2] && has_(row[kind])) setLink_(ctx, row, kind, name, file.getUrl());
+  }
+}
+
+// Files in the person's folder of one kind, like "Jane Smith - Slides.pdf"
 function filesOfKind_(folder, row, kind) {
-  const pattern = new RegExp('^' + row.id.replace(/[-]/g, '\\-') + ' .* - ' + ITEMS[kind].file + '( \\(uploading\\))?\\.[A-Za-z0-9]+$');
+  const pattern = new RegExp(' - ' + ITEMS[kind].file + '( \\(uploading\\))?\\.[A-Za-z0-9]+$');
   const list = [];
   const files = folder.getFiles();
   while (files.hasNext()) {
@@ -659,7 +694,7 @@ function processRow_(ctx, row) {
     }
   }
 
-  if (row.decision === 'Accepted' && ROLES[row.role] && row.filedRole !== row.role) personFolder_(ctx, row);
+  if (row.decision === 'Accepted' && ROLES[row.role] && String(row.filedRole) !== filedKey_(row)) personFolder_(ctx, row);
 
   const status = statusOf_(row, ctx.setting);
   if (status === 'Complete' && !has_(row.allSetAt)) {
@@ -965,7 +1000,7 @@ function saveBio_(body) {
     row.bio = text;
     setCell_(ctx, row, 'website', isTrue_(body.consent) ? 'Yes' : 'No');
     const folder = personFolder_(ctx, row);
-    const name = fileBase_(row) + ' - Bio.txt';
+    const name = folder.getName() + ' - Bio.txt';
     const existing = folder.getFilesByName(name);
     if (existing.hasNext()) existing.next().setContent(text);
     else folder.createFile(name, text, MimeType.PLAIN_TEXT);
@@ -993,7 +1028,7 @@ function startUpload_(body) {
   const response = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', {
     method: 'post',
     contentType: 'application/json; charset=UTF-8',
-    payload: JSON.stringify({ name: fileBase_(row) + ' - ' + ITEMS[kind].file + ' (uploading).' + ext, parents: [folder.getId()], mimeType: mime }),
+    payload: JSON.stringify({ name: folder.getName() + ' - ' + ITEMS[kind].file + ' (uploading).' + ext, parents: [folder.getId()], mimeType: mime }),
     headers: {
       Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
       'X-Upload-Content-Type': mime,
@@ -1060,7 +1095,7 @@ function finishUpload_(up, fileId) {
     while (parents.hasNext()) if (parents.next().getId() === folder.getId()) inFolder = true;
     if (!inFolder) throw new Error('Uploaded file is not in the person\'s folder: ' + fileId);
     filesOfKind_(folder, row, up.kind).forEach((old) => { if (old.getId() !== fileId) old.setTrashed(true); });
-    const finalName = fileBase_(row) + ' - ' + ITEMS[up.kind].file + '.' + up.ext;
+    const finalName = folder.getName() + ' - ' + ITEMS[up.kind].file + '.' + up.ext;
     file.setName(finalName);
     setLink_(ctx, row, up.kind, finalName, file.getUrl());
     processRow_(ctx, row);
@@ -1211,7 +1246,7 @@ function buildStartTab_(sheet, year) {
     ['1. Abstracts sent from the website appear in Participants by themselves, with a reference like A-' + year + '-001.', '', '', ''],
     ['2. To accept someone, make sure their Role is right, then tick Accept. To decline, tick Not accepted. The email goes out about 10 minutes later; untick before then to cancel.', '', '', ''],
     ['3. To add an invited panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Accept.', '', '', ''],
-    ['4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder named with their ID and last name.', '', '', ''],
+    ['4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder with their name, like "Jane Smith - Slides.pdf". Fixing a name here renames their folder and files.', '', '', ''],
     ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
     ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],
     ['7. Change the email wording in the Emails tab, and the deadline and options in Settings.', '', '', ''],
@@ -1236,5 +1271,5 @@ function buildStartTab_(sheet, year) {
 
 // Exposed for tests run outside Google
 if (typeof module !== 'undefined') {
-  module.exports = { clean_, safe_, firstName_, lastName_, fileBase_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
+  module.exports = { clean_, safe_, firstName_, personName_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
 }

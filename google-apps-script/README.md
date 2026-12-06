@@ -13,8 +13,10 @@ workflow behind the website:
 3. **Speaker portal**: accepted people get a private link,
    `https://astraworkshop.org/portal/#<code>`. They add a headshot (cropped to
    a square), a bio, and slides or a poster as their role needs. Every file is
-   renamed, like `A-2027-001 Smith - Slides.pdf`, and saved in
-   `02 Speakers/<Talks|Posters|Panelists|Keynotes>/<ID Lastname>/`.
+   renamed with the person's name, like `Jane Smith - Slides.pdf`, and saved in
+   `02 Speakers/<Talks|Posters|Panelists|Keynotes>/Jane Smith/`. Fixing a name
+   in the Sheet renames the folder and files too. A second person with the same
+   name gets their reference added, like `Jane Smith (A-2027-014)`.
 4. **Registration**: paste the checkout export into the Registrations tab.
    Anyone whose email appears there is marked Registered.
 5. **Complete**: once someone has everything in, their Status turns green,

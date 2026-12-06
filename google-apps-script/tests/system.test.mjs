@@ -143,9 +143,9 @@ test('accepting waits 10 minutes, can be undone, then emails the portal link', (
   assert.equal(row.Missing, 'Headshot, Bio, Slides, Registration');
   assert.equal(row.Decision, 'Accepted');
   assert.equal(row['Portal link'], 'https://astraworkshop.org/portal/#' + row.Token);
-  assert.equal(row.Folder, 'A-2027-001 LovelaceByron'.replace('LovelaceByron', 'Lovelace-Byron'));
+  assert.equal(row.Folder, 'Ada María Lovelace-Byron');
   const folder = g.DriveApp.getFolderById(row['Folder ID']);
-  assert.match(folder.path(), /ASTRA Workshop\/ASTRA Workshop 2027\/02 Speakers\/Talks\/A-2027-001 Lovelace-Byron$/);
+  assert.match(folder.path(), /ASTRA Workshop\/ASTRA Workshop 2027\/02 Speakers\/Talks\/Ada María Lovelace-Byron$/);
 
   // Later runs send nothing more
   g.advance(30);
@@ -212,27 +212,27 @@ test('portal: talk speaker uploads everything, registers and gets one All set em
   assert.equal(row.Bio, 'Ada builds rovers.');
   assert.equal(row['On website'], 'Yes');
   const folder = g.DriveApp.getFolderById(row['Folder ID']);
-  assert.equal(folder.files().find((f) => f.name === 'A-2027-001 Lovelace-Byron - Bio.txt').content, 'Ada builds rovers.');
+  assert.equal(folder.files().find((f) => f.name === 'Ada María Lovelace-Byron - Bio.txt').content, 'Ada builds rovers.');
 
   // Headshot: one piece
   view = upload(g, token, 'headshot', 'me.jpeg', Buffer.alloc(300 * 1024, 7));
   assert.equal(view.done, true);
   assert.equal(view.items[0].done, true);
-  assert.equal(view.items[0].file, 'A-2027-001 Lovelace-Byron - Headshot.jpg');
+  assert.equal(view.items[0].file, 'Ada María Lovelace-Byron - Headshot.jpg');
   assert.ok(view.photo.startsWith('data:image/png;base64,'));
 
   // Slides: three pieces (9 MB), then replaced by a PDF
   const big = Buffer.alloc(9 * 1024 * 1024, 1);
   view = upload(g, token, 'slides', 'Talk final v3.pptx', big);
-  assert.equal(view.items[2].file, 'A-2027-001 Lovelace-Byron - Slides.pptx');
+  assert.equal(view.items[2].file, 'Ada María Lovelace-Byron - Slides.pptx');
   const slides = folder.files().find((f) => f.name.endsWith('Slides.pptx'));
   assert.equal(slides.content.length, big.length);
   view = upload(g, token, 'slides', 'talk.pdf', Buffer.alloc(1000, 2));
-  assert.equal(view.items[2].file, 'A-2027-001 Lovelace-Byron - Slides.pdf');
+  assert.equal(view.items[2].file, 'Ada María Lovelace-Byron - Slides.pdf');
   assert.deepEqual(folder.files().map((f) => f.name).sort(), [
-    'A-2027-001 Lovelace-Byron - Bio.txt',
-    'A-2027-001 Lovelace-Byron - Headshot.jpg',
-    'A-2027-001 Lovelace-Byron - Slides.pdf',
+    'Ada María Lovelace-Byron - Bio.txt',
+    'Ada María Lovelace-Byron - Headshot.jpg',
+    'Ada María Lovelace-Byron - Slides.pdf',
   ]);
   row = g.people()[0];
   assert.equal(row.Status, 'Accepted');
@@ -271,7 +271,7 @@ test('uploads are checked', () => {
   assert.match(g.post({ action: 'start', t: 'nope', kind: 'poster', fileName: 'a.pdf', size: 10 }).error, /not complete/);
   assert.match(g.post({ action: 'chunk', t: token, uploadId: 'x', offset: 0, data: 'AA==' }).error, /expired/);
   const view = upload(g, token, 'poster', 'poster.PDF', Buffer.alloc(5000, 3));
-  assert.equal(view.items.find((i) => i.key === 'poster').file, 'A-2027-001 Lovelace-Byron - Poster.pdf');
+  assert.equal(view.items.find((i) => i.key === 'poster').file, 'Ada María Lovelace-Byron - Poster.pdf');
 });
 
 test('an invited panelist added by hand', () => {
@@ -301,7 +301,7 @@ test('an invited panelist added by hand', () => {
   assert.equal(row.Status, 'Complete');
   assert.equal(row['On website'], 'No');
   assert.equal(g.mail.at(-1).subject, 'You are all set for ASTRA 2027');
-  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Panelists\/I-2027-002 Hopper$/);
+  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Panelists\/Grace Hopper$/);
 });
 
 test('a keynote may add slides; a role change moves the folder', () => {
@@ -313,10 +313,40 @@ test('a keynote may add slides; a role change moves the folder', () => {
   const token = tokenOf(g, 2);
   g.edit('Participants', 2, 'Role', 'Keynote');
   const row = g.people()[0];
-  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Keynotes\/A-2027-001/);
+  assert.match(g.DriveApp.getFolderById(row['Folder ID']).path(), /02 Speakers\/Keynotes\/Ada María Lovelace-Byron$/);
   const view = g.portal(token);
   assert.deepEqual(view.items.map((i) => [i.key, i.required]), [['headshot', true], ['bio', true], ['slides', false]]);
   assert.equal(row.Missing, 'Headshot, Bio');
+});
+
+test('folders and files carry the person\'s name, and follow a corrected name', () => {
+  const g = ready();
+  g.form(abstract({ name: 'Jon Smith' }));
+  g.form(abstract({ name: 'Jon Smith', email: 'other@example.org', title: 'Another talk' }));
+  g.edit('Participants', 2, 'Accept', true);
+  g.edit('Participants', 3, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  const token = tokenOf(g, 2);
+  let [first, second] = g.people();
+  assert.equal(first.Folder, 'Jon Smith');
+  assert.equal(second.Folder, 'Jon Smith (A-2027-002)', 'a second person with the same name gets their ID added');
+
+  assert.equal(g.post({ action: 'bio', t: token, bio: 'Jon builds rovers.', consent: true }).ok, true);
+  const started = g.post({ action: 'start', t: token, kind: 'slides', fileName: 'talk.pdf', size: 5 });
+  const done = g.post({ action: 'chunk', t: token, uploadId: started.uploadId, offset: 0, data: Buffer.from('%PDF-').toString('base64') });
+  assert.equal(done.items.find((i) => i.key === 'slides').file, 'Jon Smith - Slides.pdf');
+
+  // An organizer fixes the spelling: folder, files and the Sheet's links follow
+  g.edit('Participants', 2, 'Name', 'John Smith');
+  first = g.people()[0];
+  const folder = g.DriveApp.getFolderById(first['Folder ID']);
+  assert.equal(folder.getName(), 'John Smith');
+  assert.equal(first.Folder, 'John Smith');
+  assert.equal(first.Slides, 'John Smith - Slides.pdf');
+  assert.equal(g.cellOf(2, 'Slides').link, folder.files().find((f) => f.name === 'John Smith - Slides.pdf').getUrl());
+  assert.deepEqual(folder.files().filter((f) => !f.trashed).map((f) => f.name).sort(), ['John Smith - Bio.txt', 'John Smith - Slides.pdf']);
+  assert.equal(g.portal(token).items.find((i) => i.key === 'slides').file, 'John Smith - Slides.pdf');
 });
 
 test('reminders from the Start here tab', () => {
@@ -396,8 +426,9 @@ test('contact and sponsorship messages get their own tabs', () => {
 
 test('small helpers', () => {
   const g = ready();
-  assert.equal(g.get("lastName_('  José  Núñez ')"), 'Nunez');
-  assert.equal(g.get("lastName_('')"), 'Speaker');
+  assert.equal(g.get("personName_({ name: '  José  Núñez ', id: 'A-2027-001' })"), 'José Núñez');
+  assert.equal(g.get("personName_({ name: 'A/B: \"C\"', id: 'A-2027-001' })"), 'A B C');
+  assert.equal(g.get("personName_({ name: '', id: 'I-2027-004' })"), 'Speaker I-2027-004');
   assert.equal(g.get("firstName_('')"), 'there');
   assert.equal(g.get("extension_('Final.Slides.PPTX')"), 'pptx');
   assert.equal(g.get("extension_('photo.jpeg')"), 'jpg');
