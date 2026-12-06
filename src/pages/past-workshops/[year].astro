@@ -12,7 +12,7 @@ import Plate from '../../components/Plate.astro';
 import Icon from '../../components/Icon.astro';
 import SponsorTiers from '../../components/SponsorTiers.astro';
 import Schedule from '../../components/Schedule.astro';
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import { site, upcoming, pastEditions, link, eventLabel } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -24,8 +24,15 @@ const tabs = [
   { id: 'program', label: 'Program' },
   { id: 'speakers', label: 'Speakers and Panels' },
   { id: 'recordings', label: 'Recordings' },
+  ...(edition.photos.length > 0 ? [{ id: 'photos', label: 'Photos' }] : []),
   { id: 'sponsors', label: 'Sponsors' },
 ];
+
+// Each photo opens full size; photos from the Sheet are optimized, ones from public/ are used as they are
+const gallery = await Promise.all(edition.photos.map(async (photo) => ({
+  ...photo,
+  full: photo.src ? (await getImage({ src: photo.src, width: Math.min(photo.src.width, 1600), format: 'webp' })).src : link(photo.file),
+})));
 ---
 <Page
   title={`${edition.name} Archive`}
@@ -201,6 +208,30 @@ const tabs = [
             </div>
           </div>
         </div>
+
+        <!-- Photos (only when there are some) -->
+        {gallery.length > 0 && (
+          <div role="tabpanel" id="panel-photos" aria-labelledby="tab-photos" hidden="until-found">
+            <div class="stack-lg">
+              <div class="stack" style="gap: 10px;">
+                <h2 class="h2">Photos</h2>
+                <p class="body">Moments from {edition.name}. Select a photo to see it full size.</p>
+              </div>
+              <ul class="gallery" role="list">
+                {gallery.map((photo) => (
+                  <li>
+                    <a href={photo.full} target="_blank" rel="noopener">
+                      {photo.src
+                        ? <Image src={photo.src} alt={photo.alt} widths={[480, 960]} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" loading="lazy" />
+                        : <img src={photo.full} alt={photo.alt} loading="lazy" />}
+                      <span class="visually-hidden"> (opens full size in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         <!-- Sponsors -->
         <div role="tabpanel" id="panel-sponsors" aria-labelledby="tab-sponsors" hidden="until-found">

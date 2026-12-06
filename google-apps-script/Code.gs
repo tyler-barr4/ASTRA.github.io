@@ -36,6 +36,10 @@ const TAB = {
   emails: 'Emails',
   settings: 'Settings',
   program: 'Program',
+  guests: 'Guests',
+  website: 'Website',
+  recordings: 'Recordings',
+  names: 'Names',
 };
 
 // Where the program and "Archive this year" change the website. The key is a GitHub token saved by an
@@ -57,8 +61,11 @@ const YEAR_FOLDERS = [
   '03 Sponsors',
   '04 Program',
   '05 Conference Photos',
+  '05 Conference Photos/Website picks',
   '06 Conference Recordings',
 ];
+// Photos put here go on the website's past workshop page
+const PHOTO_PICKS = '05 Conference Photos/Website picks';
 
 // What each role is asked for. "optional" items show in the portal but are not required.
 const ROLES = {
@@ -105,6 +112,7 @@ const COLUMNS = [
   ['status', 'Status', 'progress', 110, 'Submitted, Accepted, Complete or Not accepted. Set automatically.'],
   ['missing', 'Missing', 'progress', 250, 'What is still needed, or when a decision email will go out. Set automatically.'],
   ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Registrations tab. You can also tick it yourself.'],
+  ['inProgram', 'In program', 'progress', 200, 'Where they are in the Program tab, or "Not yet" for an accepted person who is not placed yet. Set automatically.'],
   ['headshot', 'Headshot', 'progress', 200, ''],
   ['bio', 'Bio', 'progress', 280, 'Their bio from the portal. You can edit it here.'],
   ['slides', 'Slides', 'progress', 200, ''],
@@ -120,6 +128,7 @@ const COLUMNS = [
   ['remindedAt', 'Last reminder', 'system', 140, 'Used by the script. Do not edit.'],
   ['folderId', 'Folder ID', 'system', 140, 'Used by the script. Do not edit.'],
   ['filedRole', 'Filed as', 'system', 100, 'Used by the script. Do not edit.'],
+  ['slot', 'Published slot', 'system', 140, 'Used by the script. Do not edit.'],
 ];
 
 const GROUP_COLORS = { sub: '#E8ECF4', decide: '#FDF0D5', progress: '#DDF3FD', system: '#EEEEEE' };
@@ -371,14 +380,15 @@ function newToken_() {
 //  The yearly Sheet: reading and writing
 // ---------------------------------------------------------------------------
 
-function context_() {
+// sheetId and year are given only for an archived year's Sheet
+function context_(sheetId, year) {
   const props = PropertiesService.getScriptProperties();
-  const sheetId = props.getProperty('SHEET_ID');
-  if (!sheetId) throw new Error('The system is not set up yet. Run setUp in the script editor.');
+  const id = sheetId || props.getProperty('SHEET_ID');
+  if (!id) throw new Error('The system is not set up yet. Run setUp in the script editor.');
   const ctx = {
     props: props,
-    book: SpreadsheetApp.openById(sheetId),
-    year: Number(props.getProperty('YEAR')),
+    book: SpreadsheetApp.openById(id),
+    year: year || Number(props.getProperty('YEAR')),
     tz: Session.getScriptTimeZone(),
     now: new Date(),
     mailError: '',
@@ -414,22 +424,13 @@ function waitMs_(ctx) {
 function table_(ctx) {
   if (ctx.table) return ctx.table;
   const sheet = ctx.book.getSheetByName(TAB.people);
+  ensureColumns_(sheet);
   const width = Math.max(sheet.getLastColumn(), 1);
   const height = Math.max(sheet.getLastRow(), 1);
   const values = sheet.getRange(1, 1, height, width).getValues();
   const headers = values[0].map((header) => String(header).trim());
   const cols = {};
-  let added = 0;
-  COLUMNS.forEach((column) => {
-    let index = headers.indexOf(column[1]);
-    if (index === -1) {
-      // A column the script needs is gone: put it back at the end
-      index = width + added;
-      added += 1;
-      sheet.getRange(1, index + 1).setValue(column[1]).setFontWeight('bold').setBackground(GROUP_COLORS[column[2]]);
-    }
-    cols[column[0]] = index + 1;
-  });
+  COLUMNS.forEach((column) => { cols[column[0]] = headers.indexOf(column[1]) + 1; });
   const rows = values.slice(1).map((line, i) => {
     const row = { _row: i + 2 };
     Object.keys(cols).forEach((key) => {
@@ -439,6 +440,43 @@ function table_(ctx) {
   });
   ctx.table = { sheet: sheet, cols: cols, rows: rows };
   return ctx.table;
+}
+
+// Puts back any Participants column the script needs (a newer version may add some):
+// next to the column before it, or hidden at the end for the script's own columns
+function ensureColumns_(sheet) {
+  const width = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map((header) => String(header).trim());
+  COLUMNS.forEach((column, i) => {
+    if (headers.indexOf(column[1]) !== -1) return;
+    const before = i > 0 ? headers.indexOf(COLUMNS[i - 1][1]) : -1;
+    let at;
+    if (column[2] !== 'system' && before !== -1) {
+      sheet.insertColumnAfter(before + 1);
+      at = before + 2;
+      headers.splice(at - 1, 0, column[1]);
+      // A new column copies the one before it (checkboxes too), so start it plain
+      sheet.getRange(2, at, sheet.getMaxRows() - 1, 1).clearDataValidations().setValue('').setBackground(null).setFontColor('#000000');
+    } else {
+      at = headers.length + 1;
+      headers.push(column[1]);
+    }
+    const header = sheet.getRange(1, at);
+    header.setValue(column[1]).setFontWeight('bold').setFontColor('#0A1B45').setBackground(GROUP_COLORS[column[2]]);
+    if (column[4]) header.setNote(column[4]);
+    sheet.setColumnWidth(at, column[3]);
+    if (column[2] === 'system') sheet.hideColumns(at);
+    if (column[0] === 'inProgram') notYetRule_(sheet, at);
+  });
+}
+
+// "Not yet" in the In program column shows in amber
+function notYetRule_(sheet, col) {
+  const rules = sheet.getConditionalFormatRules();
+  if (!Array.isArray(rules)) return;
+  rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Not yet').setBackground('#FDF0D5').setFontColor('#8A5A00')
+    .setRanges([sheet.getRange(2, col, sheet.getMaxRows() - 1, 1)]).build());
+  sheet.setConditionalFormatRules(rules);
 }
 
 function setCell_(ctx, row, key, value) {
@@ -747,8 +785,24 @@ function runChecks() {
     const ctx = context_();
     addNewParts_(ctx);
     if (!runPendingActions_(ctx)) checkAll_(ctx);
+    refreshNames_(ctx);
+    applyPicks_(ctx);
+    programData_(ctx); // the Program tab's Check column and Participants' In program
+    runArchivedSheet_(ctx.props);
   } finally {
     lock.releaseLock();
+  }
+}
+
+// After "Archive this year", the archived Sheet's "Publish recordings and photos" box still works
+// (checked by the timer). Its other boxes only say where to go instead.
+function runArchivedSheet_(props) {
+  const id = props.getProperty('PREVIOUS_SHEET_ID');
+  if (!id) return;
+  try {
+    runPendingActions_(context_(id, Number(props.getProperty('YEAR')) - 1), ['Publish recordings and photos']);
+  } catch (error) {
+    console.error('Archived Sheet: ' + (error.stack || error));
   }
 }
 
@@ -768,7 +822,7 @@ function onSheetEdit(e) {
   if (!e || !e.range) return;
   const sheet = e.range.getSheet();
   const name = sheet.getName();
-  if ([TAB.people, TAB.start, TAB.registrations, TAB.program].indexOf(name) === -1) return;
+  if ([TAB.people, TAB.start, TAB.registrations, TAB.program, TAB.guests, TAB.recordings].indexOf(name) === -1) return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return;
   try {
@@ -778,10 +832,18 @@ function onSheetEdit(e) {
       const first = Math.max(e.range.getRow(), 2);
       const last = e.range.getRow() + e.range.getNumRows() - 1;
       table_(ctx).rows.filter((row) => row._row >= first && row._row <= last).forEach((row) => processRow_(ctx, row));
+      refreshNames_(ctx);
     } else if (name === TAB.registrations) {
       checkAll_(ctx); // a pasted export marks people Registered right away
     } else if (name === TAB.program) {
+      applyPicks_(ctx);
       programData_(ctx); // refreshes the Check column
+    } else if (name === TAB.guests) {
+      checkGuests_(ctx);
+      refreshNames_(ctx);
+      programData_(ctx);
+    } else if (name === TAB.recordings) {
+      recordings_(ctx);
     } else {
       runPendingActions_(ctx);
     }
@@ -800,8 +862,10 @@ const ACTIONS = {
     const sent = sendReminders_(ctx);
     return 'Sent ' + sent + ' reminder' + (sent === 1 ? '' : 's') + ' at ' + Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a') + (ctx.mailError ? '. Problem: ' + ctx.mailError : '');
   },
+  'Publish event details': (ctx) => publishDetails_(ctx),
   'Publish working program': (ctx) => publishWebsite_(ctx, 'working'),
   'Publish final program': (ctx) => publishWebsite_(ctx, 'final'),
+  'Publish recordings and photos': (ctx) => publishMedia_(ctx),
   'Archive this year': (ctx) => archiveYear_(ctx),
 };
 
@@ -810,8 +874,10 @@ function actionRows_(year) {
   return [
     ['Check everything now', 'Runs by itself every few minutes. Tick to run it right away.'],
     ['Send reminders now', 'Emails everyone accepted who still has something missing (at most once a day each).'],
+    ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. It shows there about 2 minutes later.'],
     ['Publish working program', 'Puts the Program tab on the website as the working program, marked as still changing, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.'],
     ['Publish final program', 'The same, marked as the final program. Tick again after any late change.'],
+    ['Publish recordings and photos', 'After the workshop: puts the Recordings tab and the photos in 05 Conference Photos > Website picks on the ASTRA ' + year + ' past workshop page. Still works after archiving.'],
     ['Archive this year', 'After the workshop: moves ASTRA ' + year + ' to Past Workshops on the website and starts ASTRA ' + (year + 1) + ' with a new Drive folder and a blank Sheet. Tick, then tick again within ' + ARCHIVE_CONFIRM_MINUTES + ' minutes to confirm.'],
   ];
 }
@@ -819,15 +885,22 @@ function actionRows_(year) {
 // Runs every ticked action box on the Start here tab, writes its result and unticks it.
 // Called on any edit of that tab and by the timer: when edits come quickly, Google can
 // skip the edit trigger for one of them, and then the next check still picks the tick up.
-function runPendingActions_(ctx) {
+// only: the actions allowed (an archived year's Sheet); any other ticked box just says where to go
+function runPendingActions_(ctx, only) {
   const sheet = ctx.book.getSheetByName(TAB.start);
   if (!sheet || sheet.getLastRow() < 1) return 0;
   const lines = sheet.getRange(1, 1, sheet.getLastRow(), 2).getValues();
   let ran = 0;
   lines.forEach((line, i) => {
-    const action = ACTIONS[String(line[0]).trim()];
+    const label = String(line[0]).trim();
+    const action = ACTIONS[label];
     if (!action || !isTrue_(line[1])) return;
     const result = sheet.getRange(i + 1, 4);
+    if (only && only.indexOf(label) === -1) {
+      result.setValue('This Sheet is archived, so this box does nothing here. Use the ASTRA ' + (ctx.year + 1) + ' Sheet.');
+      sheet.getRange(i + 1, 2).setValue(false);
+      return;
+    }
     result.setValue('Working on it…');
     SpreadsheetApp.flush();
     try {
@@ -1010,7 +1083,16 @@ function portalState_(ctx, row, withPhoto) {
     deadline: clean_(ctx.setting('Upload deadline')),
     chunkBytes: CHUNK_BYTES,
     photo: '',
+    program: null,
   };
+  const stage = ctx.props.getProperty('PROGRAM_STAGE_' + ctx.year);
+  if (stage && has_(row.slot)) {
+    try {
+      state.program = { stage: stage, sessions: JSON.parse(String(row.slot)), url: SITE + '/' + ctx.year + '/program/' };
+    } catch (error) {
+      // An unreadable slot just leaves the program out
+    }
+  }
   if (withPhoto && has_(row.headshot) && has_(row.folderId)) {
     try {
       const file = filesOfKind_(DriveApp.getFolderById(String(row.folderId).trim()), row, 'headshot')[0];
@@ -1145,36 +1227,60 @@ function finishUpload_(up, fileId) {
 // ---------------------------------------------------------------------------
 
 // [key, header, width, note]
+// Program tab columns: [key, header, width, note]. They are found by their header.
 const PROGRAM_COLUMNS = [
   ['day', 'Day', 170, 'Like "Thursday, October 7". Sessions are grouped by day, in the order the days first appear.'],
   ['theme', 'Day theme', 220, 'Optional. Fill it in on any one row of that day.'],
   ['time', 'Time', 90, 'Like "9:00 AM".'],
   ['kind', 'Kind', 140, 'Pick one, or type your own.'],
   ['title', 'Title', 320, 'For a talk or keynote with one speaker, leave it empty to use their title from Participants.'],
-  ['speakers', 'Speakers', 300, 'Names, separated by commas, spelled as in Participants. Matching names get their affiliation, photo and bio on the website. Other names are shown as typed.'],
+  ['speakers', 'Speakers', 300, 'Names, separated by commas. Pick them in "Add a speaker", or type them. Accepted participants and people on the Guests tab get their affiliation, photo and bio on the website. Other names are shown as typed.'],
+  ['add', 'Add a speaker', 170, 'Pick a name to add it to Speakers on the same row. The list holds every accepted participant and everyone on the Guests tab.'],
   ['moderator', 'Moderator', 220, 'Optional. A name, or "Name, Organization".'],
   ['room', 'Room', 120, 'Optional.'],
-  ['check', 'Check', 340, 'Set automatically: names not found in Participants, and speakers still missing a photo or bio.'],
+  ['check', 'Check', 340, 'Set automatically: names not found, and speakers still missing a photo or bio.'],
 ];
 const SESSION_KINDS = ['Keynote', 'Talk', 'Featured Talk', 'Panel', 'Poster Session', 'Fireside Chat', 'Technical Session', 'Career Session', 'Session', 'Break'];
 
-// Parts added after a Sheet was made: the Program tab, and any missing action boxes
-// on Start here (the old "Update website" box becomes "Publish working program")
+// Guests tab: people on the program who did not come through the portal
+const GUEST_COLUMNS = [
+  ['name', 'Name', 200, 'Someone on the program who is not in Participants, like a dean giving opening remarks or an invited moderator. Once added here, they appear in the Program tab\'s "Add a speaker" lists.'],
+  ['org', 'Affiliation', 220, 'Optional.'],
+  ['bio', 'Bio', 420, 'Optional. Shown on the website\'s Program page.'],
+  ['photo', 'Photo', 280, 'Optional. A link to their photo in this account\'s Google Drive: right-click the photo in Drive, choose Share > Copy link, and paste it here. Any photo works; the website crops it to a circle.'],
+  ['check', 'Check', 300, 'Set automatically.'],
+];
+
+// Parts added after a Sheet was made: new tabs, the "Add a speaker" column and any
+// missing action boxes on Start here (the old "Update website" box becomes "Publish working program")
 function addNewParts_(ctx) {
-  if (!ctx.book.getSheetByName(TAB.program)) {
-    const people = ctx.book.getSheetByName(TAB.people);
-    const at = people ? ctx.book.getSheets().map((sheet) => sheet.getName()).indexOf(TAB.people) + 1 : ctx.book.getNumSheets();
-    buildProgramTab_(ctx.book.insertSheet(TAB.program, at));
+  const book = ctx.book;
+  const after = (name) => {
+    const at = book.getSheets().map((sheet) => sheet.getName()).indexOf(name);
+    return at === -1 ? book.getNumSheets() : at + 1;
+  };
+  if (!book.getSheetByName(TAB.names)) buildNamesTab_(book.insertSheet(TAB.names, book.getNumSheets()));
+  if (!book.getSheetByName(TAB.program)) buildProgramTab_(book.insertSheet(TAB.program, after(TAB.people)), book);
+  if (!book.getSheetByName(TAB.guests)) buildGuestsTab_(book.insertSheet(TAB.guests, after(TAB.program)));
+  if (!book.getSheetByName(TAB.website)) buildWebsiteTab_(book.insertSheet(TAB.website, after(TAB.guests)), ctx.year);
+  if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.website)));
+  const program = book.getSheetByName(TAB.program);
+  const cols = programCols_(program);
+  if (!cols.add && cols.speakers) {
+    program.insertColumnAfter(cols.speakers);
+    setUpAddColumn_(program, cols.speakers + 1, book);
   }
-  const start = ctx.book.getSheetByName(TAB.start);
+
+  const start = book.getSheetByName(TAB.start);
   if (!start || start.getLastRow() < 1) return;
   const labels = start.getRange(1, 1, start.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
   const rows = actionRows_(ctx.year);
   const renamed = labels.indexOf('Update website');
-  if (renamed !== -1 && labels.indexOf(rows[2][0]) === -1) {
-    start.getRange(renamed + 1, 1).setValue(rows[2][0]);
-    start.getRange(renamed + 1, 3).setValue(rows[2][1]);
-    labels[renamed] = rows[2][0];
+  const working = rows.findIndex((action) => action[0] === 'Publish working program');
+  if (renamed !== -1 && labels.indexOf(rows[working][0]) === -1) {
+    start.getRange(renamed + 1, 1).setValue(rows[working][0]);
+    start.getRange(renamed + 1, 3).setValue(rows[working][1]);
+    labels[renamed] = rows[working][0];
   }
   rows.forEach((action, i) => {
     if (i === 0 || labels.indexOf(action[0]) !== -1) return;
@@ -1190,22 +1296,65 @@ function addNewParts_(ctx) {
   });
 }
 
-function buildProgramTab_(sheet) {
-  sheet.getRange(1, 1, 1, PROGRAM_COLUMNS.length).setValues([PROGRAM_COLUMNS.map((column) => column[1])])
+// Header row of a tab made by the script: bold, tinted, with a note on each header
+function headerRow_(sheet, columns, widthAt, noteAt) {
+  sheet.getRange(1, 1, 1, columns.length).setValues([columns.map((column) => column[1])])
     .setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4').setVerticalAlignment('middle');
   sheet.setRowHeight(1, 34);
-  PROGRAM_COLUMNS.forEach((column, i) => {
-    sheet.setColumnWidth(i + 1, column[2]);
-    if (column[3]) sheet.getRange(1, i + 1).setNote(column[3]);
+  columns.forEach((column, i) => {
+    sheet.setColumnWidth(i + 1, column[widthAt]);
+    if (column[noteAt]) sheet.getRange(1, i + 1).setNote(column[noteAt]);
   });
-  const rows = sheet.getMaxRows() - 1;
-  sheet.getRange(2, 1, rows, PROGRAM_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
-  // Plain text, so Sheets keeps "9:00 AM" and "Thursday, October 7" as typed
-  sheet.getRange(2, 1, rows, PROGRAM_COLUMNS.length - 1).setNumberFormat('@');
-  sheet.getRange(2, 4, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(SESSION_KINDS, true).setAllowInvalid(true).build());
-  sheet.getRange(1, PROGRAM_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
   sheet.setFrozenRows(1);
+}
+
+function buildProgramTab_(sheet, book) {
+  headerRow_(sheet, PROGRAM_COLUMNS, 2, 3);
+  const width = PROGRAM_COLUMNS.length;
+  const at = (key) => PROGRAM_COLUMNS.findIndex((column) => column[0] === key) + 1;
+  const rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 1, rows, width).setVerticalAlignment('top').setWrap(true);
+  // Plain text, so Sheets keeps "9:00 AM" and "Thursday, October 7" as typed
+  sheet.getRange(2, 1, rows, width - 1).setNumberFormat('@');
+  sheet.getRange(2, at('kind'), rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(SESSION_KINDS, true).setAllowInvalid(true).build());
+  setUpAddColumn_(sheet, at('add'), book);
+  sheet.getRange(1, at('check'), rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
+}
+
+// The "Add a speaker" column: a list of names that the script moves into Speakers
+function setUpAddColumn_(sheet, col, book) {
+  const column = PROGRAM_COLUMNS.find((item) => item[0] === 'add');
+  sheet.getRange(1, col).setValue(column[1]).setNote(column[3]).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+  sheet.setColumnWidth(col, column[2]);
+  const names = book.getSheetByName(TAB.names);
+  sheet.getRange(2, col, sheet.getMaxRows() - 1, 1).clearDataValidations().setBackground('#F4F8FC').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInRange(names.getRange(2, 1, names.getMaxRows() - 1, 1), true)
+      .setAllowInvalid(true).setHelpText('Pick a name to add it to Speakers.').build());
+}
+
+// A hidden tab holding the names offered in "Add a speaker"
+function buildNamesTab_(sheet) {
+  sheet.getRange(1, 1).setValue('Names offered in the Program tab ("Add a speaker"). Filled automatically from Participants and Guests.')
+    .setFontWeight('bold');
+  sheet.setColumnWidth(1, 320);
+  sheet.hideSheet();
+}
+
+function buildGuestsTab_(sheet) {
+  headerRow_(sheet, GUEST_COLUMNS, 2, 3);
+  const rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 1, rows, GUEST_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
+  sheet.getRange(1, GUEST_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
+}
+
+// Program tab columns by header: { day: 1, ... } (0 for a missing column) and the tab's width
+function programCols_(sheet) {
+  const width = Math.max(sheet.getLastColumn(), PROGRAM_COLUMNS.length);
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map((header) => String(header).trim());
+  const cols = { width: width };
+  PROGRAM_COLUMNS.forEach((column) => { cols[column[0]] = headers.indexOf(column[1]) + 1; });
+  return cols;
 }
 
 // A name compared loosely: no titles, accents, dots or case
@@ -1225,30 +1374,143 @@ function splitNames_(text) {
   return value.split(value.indexOf(';') !== -1 ? ';' : ',').map((name) => name.trim()).filter(Boolean);
 }
 
-// Reads the Program tab into the website's program data, and writes the Check column
-function programData_(ctx) {
+// The Drive file id in a sharing link (or a bare id)
+function driveId_(link) {
+  const value = String(link == null ? '' : link).trim();
+  const match = /\/d\/([-\w]+)/.exec(value) || /[?&]id=([-\w]+)/.exec(value) || /^([-\w]{6,})$/.exec(value);
+  return match ? match[1] : '';
+}
+
+// Guests tab rows by loose name: { key: { name, org, bio, photo, _row } }
+function guests_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.guests);
+  const out = {};
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, GUEST_COLUMNS.length).getValues().forEach((line, i) => {
+    const name = clean_(line[0], 200);
+    if (!name || out[nameKey_(name)]) return;
+    out[nameKey_(name)] = { _row: i + 2, name: name, org: clean_(line[1], 200), bio: clean_(line[2], 6000), photo: clean_(line[3], 500) };
+  });
+  return out;
+}
+
+// Fills the Guests tab's Check column: does each photo link open?
+function checkGuests_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.guests);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const lines = sheet.getRange(2, 1, sheet.getLastRow() - 1, GUEST_COLUMNS.length).getValues();
+  const checks = lines.map((line) => {
+    if (!has_(line[0])) return [''];
+    if (!has_(line[3])) return ['OK. Add a photo link to show their photo.'];
+    return [guestPhotoFile_(line[3]) ? 'OK' : 'This photo link does not open from the ASTRA Workshop account. Put the photo in this account\'s Drive, or share it with this account.'];
+  });
+  writeColumn_(sheet, GUEST_COLUMNS.length, checks);
+}
+
+function guestPhotoFile_(link) {
+  const id = driveId_(link);
+  if (!id) return null;
+  try {
+    const file = DriveApp.getFileById(id);
+    return file.isTrashed() ? null : file;
+  } catch (error) {
+    return null;
+  }
+}
+
+// Writes one column from row 2 down, only when something changed
+function writeColumn_(sheet, col, values) {
+  if (!values.length) return false;
+  const range = sheet.getRange(2, col, values.length, 1);
+  const current = range.getValues().map((line) => String(line[0]));
+  if (current.join('\n') === values.map((line) => String(line[0])).join('\n')) return false;
+  range.setValues(values);
+  return true;
+}
+
+// Every accepted participant and guest, for the "Add a speaker" lists
+function refreshNames_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.names);
+  if (!sheet) return;
+  const seen = {};
+  const names = [];
+  const add = (name) => {
+    const value = clean_(name, 200);
+    if (!value || seen[nameKey_(value)]) return;
+    seen[nameKey_(value)] = true;
+    names.push(value);
+  };
+  table_(ctx).rows.forEach((row) => { if (row.decision === 'Accepted') add(row.name); });
+  const guests = guests_(ctx);
+  Object.keys(guests).forEach((key) => add(guests[key].name));
+  names.sort((a, b) => a.localeCompare(b));
+  const old = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().map((line) => String(line[0])) : [];
+  if (old.join('\n') === names.join('\n')) return;
+  if (old.length) sheet.getRange(2, 1, old.length, 1).setValue('');
+  if (names.length) sheet.getRange(2, 1, names.length, 1).setValues(names.map((name) => [name]));
+}
+
+// Moves names picked in "Add a speaker" into Speakers on the same row
+function applyPicks_(ctx) {
   const sheet = ctx.book.getSheetByName(TAB.program);
-  const data = { timezone: clean_(ctx.setting('Program time zone')), days: [], speakers: [], posters: [], photos: {} };
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  const cols = programCols_(sheet);
+  if (!cols.add || !cols.speakers) return 0;
+  const picks = sheet.getRange(2, cols.add, sheet.getLastRow() - 1, 1).getValues();
+  let moved = 0;
+  picks.forEach((line, i) => {
+    const name = clean_(line[0], 200);
+    if (!name) return;
+    const cell = sheet.getRange(i + 2, cols.speakers);
+    const names = splitNames_(cell.getValue());
+    if (!names.some((other) => nameKey_(other) === nameKey_(name))) names.push(name);
+    cell.setValue(names.join(', '));
+    sheet.getRange(i + 2, cols.add).setValue('');
+    moved += 1;
+  });
+  return moved;
+}
+
+// "Day 1 · Thursday, March 4 · 9:00 AM", for the In program column
+function slotText_(slot) {
+  return [slot.day, slot.time].filter(Boolean).join(' · ') + (slot.kind === 'Moderator' ? ' (moderator)' : '');
+}
+
+// Reads the Program tab into the website's program data, and fills the Check column and
+// Participants' In program column. publishing: also gets the photos from Drive.
+function programData_(ctx, publishing) {
+  const sheet = ctx.book.getSheetByName(TAB.program);
+  const data = { timezone: clean_(ctx.setting('Program time zone')), days: [], speakers: [], posters: [], photos: {}, slots: {}, unplaced: [] };
   if (!sheet) return data;
+  const rows = table_(ctx).rows;
   const accepted = {};
-  table_(ctx).rows.forEach((row) => {
+  rows.forEach((row) => {
     if (row.decision === 'Accepted' && has_(row.name)) accepted[nameKey_(row.name)] = row;
   });
+  const guests = guests_(ctx);
 
   const bySpeaker = {};
   const slugs = {};
+  const newSlug = (name, extra) => {
+    let id = slug_(name);
+    while (slugs[id]) id += '-' + extra;
+    slugs[id] = true;
+    return id;
+  };
   const speakerFor = (row, sessionTitle, notes) => {
     if (bySpeaker[row.id]) return bySpeaker[row.id];
-    let id = slug_(row.name);
-    while (slugs[id]) id += '-' + row.id.slice(-3);
-    slugs[id] = true;
+    const id = newSlug(row.name, String(row.id).slice(-3));
     const shown = String(row.website).trim() === 'Yes';
     const person = { id: id, name: clean_(row.name), org: clean_(row.affiliation), role: clean_(row.role), talk: clean_(row.title) || sessionTitle };
     if (shown && has_(row.bio)) person.bio = clean_(row.bio, 6000);
-    const photo = shown ? headshotFile_(row) : null;
-    if (photo) {
-      person.photo = id + '.jpg';
-      data.photos[person.photo] = photo;
+    let photo = shown && has_(row.headshot);
+    if (photo && publishing) {
+      const file = headshotFile_(row);
+      photo = Boolean(file);
+      if (file) {
+        person.photo = id + '.jpg';
+        data.photos[person.photo] = file.getBlob().getBytes();
+      }
     }
     const choice = String(row.website).trim();
     if (choice === 'No') notes.push(person.name + ' chose not to show a photo or bio');
@@ -1261,16 +1523,41 @@ function programData_(ctx) {
     data.speakers.push(person);
     return person;
   };
+  const guestFor = (guest, sessionTitle, kind, notes) => {
+    const key = 'guest:' + nameKey_(guest.name);
+    if (bySpeaker[key]) return bySpeaker[key];
+    const id = newSlug(guest.name, 'guest');
+    const person = { id: id, name: guest.name, org: guest.org, role: kind === 'Session' ? 'Guest' : kind, talk: sessionTitle };
+    if (guest.bio) person.bio = guest.bio;
+    if (guest.photo && publishing) {
+      const file = guestPhotoFile_(guest.photo);
+      const image = file ? imageBytes_(file, 800) : null;
+      if (image) {
+        person.photo = id + '.' + image.ext;
+        data.photos[person.photo] = image.bytes;
+      } else {
+        notes.push('the photo link for ' + guest.name + ' does not open');
+      }
+    }
+    bySpeaker[key] = person;
+    data.speakers.push(person);
+    return person;
+  };
+  const place = (row, slot) => {
+    if (!data.slots[row.id]) data.slots[row.id] = [];
+    data.slots[row.id].push(slot);
+  };
 
   const last = sheet.getLastRow();
-  const width = PROGRAM_COLUMNS.length;
+  const cols = programCols_(sheet);
   // As shown in the Sheet, so a time or date Sheets converted still reads "9:00 AM"
-  const lines = last > 1 ? sheet.getRange(2, 1, last - 1, width).getDisplayValues() : [];
+  const lines = last > 1 ? sheet.getRange(2, 1, last - 1, cols.width).getDisplayValues() : [];
   const checks = [];
   const dayAt = {};
+  let posterSlot = null;
   lines.forEach((line) => {
     const cell = {};
-    PROGRAM_COLUMNS.forEach((column, i) => { cell[column[0]] = line[i]; });
+    PROGRAM_COLUMNS.forEach((column) => { cell[column[0]] = cols[column[0]] ? line[cols[column[0]] - 1] : ''; });
     if (!has_(cell.title) && !has_(cell.speakers) && !has_(cell.time)) {
       checks.push(['']);
       return;
@@ -1287,43 +1574,67 @@ function programData_(ctx) {
     const notes = [];
     const kind = clean_(cell.kind, 60) || 'Session';
     const names = splitNames_(cell.speakers);
-    const people = names.map((name) => {
-      const row = accepted[nameKey_(name)];
-      if (!row) {
-        notes.push(name + ' is not an accepted participant, so is shown as typed');
-        return { name: name };
-      }
-      const person = kind === 'Break' ? null : speakerFor(row, clean_(cell.title, 300), notes);
-      const entry = { name: clean_(row.name) };
-      if (has_(row.affiliation)) entry.org = clean_(row.affiliation);
-      if (person) entry.speaker = person.id;
-      return entry;
-    });
     let title = clean_(cell.title, 300);
     if (!title && names.length === 1 && accepted[nameKey_(names[0])]) title = clean_(accepted[nameKey_(names[0])].title, 300);
+    const slot = { day: dayTitle, time: clean_(cell.time, 40), kind: kind, title: title };
+    if (has_(cell.room)) slot.room = clean_(cell.room, 120);
+    if (!posterSlot && /poster/i.test(kind)) posterSlot = slot;
+    const people = names.map((name) => {
+      const row = accepted[nameKey_(name)];
+      if (row) {
+        place(row, slot);
+        const person = kind === 'Break' ? null : speakerFor(row, title, notes);
+        const entry = { name: clean_(row.name) };
+        if (has_(row.affiliation)) entry.org = clean_(row.affiliation);
+        if (person) entry.speaker = person.id;
+        return entry;
+      }
+      const guest = guests[nameKey_(name)];
+      if (guest) {
+        const person = kind === 'Break' ? null : guestFor(guest, title, kind, notes);
+        const entry = { name: guest.name };
+        if (guest.org) entry.org = guest.org;
+        if (person) entry.speaker = person.id;
+        return entry;
+      }
+      notes.push(name + ' is not an accepted participant or a guest, so is shown as typed');
+      return { name: name };
+    });
+    if (has_(cell.moderator)) {
+      const moderator = accepted[nameKey_(String(cell.moderator).split(',')[0])];
+      if (moderator) place(moderator, { day: dayTitle, time: slot.time, kind: 'Moderator', title: title, room: slot.room });
+    }
     if (!title) notes.push('no title');
-    const session = { time: clean_(cell.time, 40), kind: kind, title: title };
+    const session = { time: slot.time, kind: kind, title: title };
     if (people.length) session.people = people;
     if (has_(cell.moderator)) session.moderator = clean_(cell.moderator, 200);
-    if (has_(cell.room)) session.room = clean_(cell.room, 120);
+    if (slot.room) session.room = slot.room;
     day.sessions.push(session);
     checks.push([notes.length ? notes.join('; ') : 'OK']);
   });
 
-  table_(ctx).rows
+  rows
     .filter((row) => row.decision === 'Accepted' && row.role === 'Poster' && has_(row.name))
     .sort((a, b) => clean_(a.name).localeCompare(clean_(b.name)))
     .forEach((row) => {
       const poster = { name: clean_(row.name), title: clean_(row.title, 300) };
       if (has_(row.affiliation)) poster.org = clean_(row.affiliation);
       data.posters.push(poster);
+      if (!data.slots[row.id] && posterSlot) place(row, posterSlot);
     });
 
-  if (checks.length) {
-    const range = sheet.getRange(2, width, checks.length, 1);
-    const current = range.getValues().map((line) => String(line[0]));
-    if (current.join('\n') !== checks.map((line) => line[0]).join('\n')) range.setValues(checks);
-  }
+  if (cols.check) writeColumn_(sheet, cols.check, checks);
+
+  // Participants: where each accepted person is, or "Not yet"
+  const inProgram = rows.map((row) => {
+    if (row.decision !== 'Accepted' || !has_(row.name)) return [''];
+    if (data.slots[row.id]) return [data.slots[row.id].map(slotText_).join('; ')];
+    if (row.role === 'Poster') return ['With the posters'];
+    data.unplaced.push(clean_(row.name));
+    return ['Not yet'];
+  });
+  const t = table_(ctx);
+  if (writeColumn_(t.sheet, t.cols.inProgram, inProgram)) rows.forEach((row, i) => { row.inProgram = inProgram[i][0]; });
   return data;
 }
 
@@ -1339,24 +1650,64 @@ function headshotFile_(row) {
   }
 }
 
+// A photo as JPEG or PNG bytes at most `size` pixels on its long side: { bytes, ext }, or null.
+// Large photos (and phone formats like HEIC) come through Drive's own resized preview.
+function imageBytes_(file, size) {
+  const type = file.getMimeType();
+  const small = file.getSize() <= 1.5 * 1024 * 1024;
+  if (small && (type === 'image/jpeg' || type === 'image/png')) {
+    return { bytes: file.getBlob().getBytes(), ext: type === 'image/png' ? 'png' : 'jpg' };
+  }
+  try {
+    const auth = { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+    const meta = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + file.getId() + '?fields=thumbnailLink', auth);
+    const link = meta.getResponseCode() === 200 ? JSON.parse(meta.getContentText()).thumbnailLink : '';
+    if (link) {
+      const sized = /=s\d+$/.test(link) ? link.replace(/=s\d+$/, '=s' + size) : link + '=s' + size;
+      const image = UrlFetchApp.fetch(sized, auth);
+      if (image.getResponseCode() === 200) {
+        const bytes = image.getContent();
+        return { bytes: bytes, ext: (bytes[0] & 255) === 0x89 ? 'png' : 'jpg' };
+      }
+    }
+  } catch (error) {
+    console.error('No preview for ' + file.getName() + ': ' + error);
+  }
+  // No preview yet: a JPEG or PNG up to 10 MB still works (the website shrinks it)
+  if ((type === 'image/jpeg' || type === 'image/png') && file.getSize() <= 10 * 1024 * 1024) {
+    return { bytes: file.getBlob().getBytes(), ext: type === 'image/png' ? 'png' : 'jpg' };
+  }
+  return null;
+}
+
 // "Publish working program" / "Publish final program": the program data file and
 // photos, in one commit to the website. stage is 'working' or 'final'.
 function publishWebsite_(ctx, stage) {
   const token = ctx.props.getProperty('GITHUB_TOKEN');
   if (!token) return NEEDS_KEY;
-  const data = programData_(ctx);
+  const data = programData_(ctx, true);
   const photoDir = 'src/assets/speakers/' + ctx.year + '/';
   const files = {};
-  Object.keys(data.photos).forEach((name) => { files[photoDir + name] = data.photos[name].getBlob().getBytes(); });
+  Object.keys(data.photos).forEach((name) => { files[photoDir + name] = data.photos[name]; });
   const json = { year: ctx.year, stage: stage, timezone: data.timezone, days: data.days, speakers: data.speakers, posters: data.posters };
   files['src/data/program/' + ctx.year + '.json'] = textBytes_(JSON.stringify(json, null, 2) + '\n');
   const message = stage === 'final' ? 'Publish the ' + ctx.year + ' final program' : 'Update the ' + ctx.year + ' working program';
   const changed = commitFiles_(token, files, photoDir, message);
-  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
   const sessions = data.days.reduce((sum, day) => sum + day.sessions.length, 0);
-  if (!changed) return 'Checked at ' + when + '. The website already shows this ' + stage + ' program.';
+  saveSlots_(ctx, data, sessions ? stage : '');
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
+  const unplaced = data.unplaced.length ? ' Not in the program yet: ' + data.unplaced.join(', ') + '.' : '';
+  if (!changed) return 'Checked at ' + when + '. The website already shows this ' + stage + ' program.' + unplaced;
   if (!sessions) return 'Published at ' + when + ': the Program tab is empty, so the website hides its Program page in about 2 minutes.';
-  return 'Published the ' + stage + ' program at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.';
+  return 'Published the ' + stage + ' program at ' + when + ': ' + sessions + ' session' + (sessions === 1 ? '' : 's') + ', ' + data.speakers.length + ' speaker' + (data.speakers.length === 1 ? '' : 's') + '. The website shows it in about 2 minutes.' + unplaced;
+}
+
+// What the portal shows each person about their sessions, as published
+function saveSlots_(ctx, data, stage) {
+  ctx.props.setProperty('PROGRAM_STAGE_' + ctx.year, stage);
+  const t = table_(ctx);
+  const values = t.rows.map((row) => [stage && data.slots[row.id] ? JSON.stringify(data.slots[row.id]) : '']);
+  if (writeColumn_(t.sheet, t.cols.slot, values)) t.rows.forEach((row, i) => { row.slot = values[i][0]; });
 }
 
 function github_(token, method, path, body) {
@@ -1435,6 +1786,302 @@ function commitFiles_(token, files, ownedDir, message) {
 }
 
 // ---------------------------------------------------------------------------
+//  Website tab: the event details on the ASTRA <year> pages
+// ---------------------------------------------------------------------------
+
+const OPEN_STATES = ['Not yet open', 'Open', 'Closed'];
+const TBA = 'To be announced';
+// [label, kind, what it changes]. kind: section, date, text, state, number, price
+function websiteRows_(year) {
+  return [
+    ['The workshop', 'section', ''],
+    ['First day', 'date', 'Leave empty until the dates are confirmed; the website shows "To be announced" until then.'],
+    ['Last day', 'date', 'The same as the first day for a one-day workshop.'],
+    ['Venue', 'text', 'Like "Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University".'],
+    ['City', 'text', 'Like "Daytona Beach, FL".'],
+    ['Key dates', 'section', 'A date, or text like "Early ' + year + '". Shown in the dates table on the ASTRA ' + year + ' page.'],
+    ['Call for abstracts opens', 'text', ''],
+    ['Abstract deadline', 'text', ''],
+    ['Decisions sent', 'text', ''],
+    ['Registration opens', 'text', ''],
+    ['Call for abstracts', 'section', ''],
+    ['Abstract form', 'state', 'Open: the form on the Call for Abstracts page sends abstracts to this Sheet. Not yet open: the form is only a preview. Closed: the page says the call has ended.'],
+    ['Abstract word limit', 'number', 'Like 300. Leave empty for no limit.'],
+    ['Registration', 'section', ''],
+    ['Registration status', 'state', 'Open shows the checkout below on the Registration page.'],
+    ['Student price', 'price', 'Like $25. Leave empty to show "To be announced".'],
+    ['Academic and Government price', 'price', ''],
+    ['Industry price', 'price', ''],
+    ['Checkout link', 'text', 'The ticket site\'s page for this workshop. The Registration page then shows a Register button that opens it. You can paste the ticket site\'s embed code instead, to show the checkout on the page itself.'],
+    ['Sponsorship', 'section', ''],
+    ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".'],
+  ];
+}
+
+function buildWebsiteTab_(sheet, year) {
+  const lines = websiteRows_(year);
+  sheet.getRange(1, 1, 1, 3).setValues([['Detail', 'Value', 'What it changes']]).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+  sheet.getRange(2, 1, lines.length, 3).setValues(lines.map((line) => [line[0], line[1] === 'state' ? OPEN_STATES[0] : '', line[2]]))
+    .setVerticalAlignment('top').setWrap(true);
+  lines.forEach((line, i) => {
+    const row = i + 2;
+    if (line[1] === 'section') {
+      sheet.getRange(row, 1, 1, 3).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
+    } else if (line[1] === 'date') {
+      sheet.getRange(row, 2).setNumberFormat('mmmm d, yyyy').setDataValidation(
+        SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(true).setHelpText('A date, like ' + 'October 7, ' + year + '.').build());
+    } else if (line[1] === 'state') {
+      sheet.getRange(row, 2).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(OPEN_STATES, true).setAllowInvalid(false).build());
+    } else {
+      sheet.getRange(row, 2).setNumberFormat('@');
+    }
+  });
+  sheet.getRange(2, 3, lines.length, 1).setFontColor('#555555');
+  sheet.setColumnWidth(1, 240);
+  sheet.setColumnWidth(2, 320);
+  sheet.setColumnWidth(3, 520);
+  sheet.setFrozenRows(1);
+}
+
+function isDate_(value) {
+  return Boolean(value) && typeof value === 'object' && typeof value.getTime === 'function' && !isNaN(value.getTime());
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad2_ = (n) => (n < 10 ? '0' : '') + n;
+const longDate_ = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+const isoDate_ = (d) => d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate());
+
+// The workshop's dates as the website writes them: "October 7–8, 2027" and "Oct 7–8"
+function dateRange_(first, last) {
+  if (!isDate_(first)) return null;
+  const end = isDate_(last) && last.getTime() > first.getTime() ? last : first;
+  const m1 = MONTHS[first.getMonth()];
+  const m2 = MONTHS[end.getMonth()];
+  const d1 = first.getDate();
+  const d2 = end.getDate();
+  let long;
+  let short;
+  if (end === first) {
+    long = m1 + ' ' + d1 + ', ' + first.getFullYear();
+    short = m1.slice(0, 3) + ' ' + d1;
+  } else if (first.getFullYear() !== end.getFullYear()) {
+    long = longDate_(first) + ' – ' + longDate_(end);
+    short = m1.slice(0, 3) + ' ' + d1 + ' – ' + m2.slice(0, 3) + ' ' + d2;
+  } else if (first.getMonth() === end.getMonth()) {
+    long = m1 + ' ' + d1 + '–' + d2 + ', ' + end.getFullYear();
+    short = m1.slice(0, 3) + ' ' + d1 + '–' + d2;
+  } else {
+    long = m1 + ' ' + d1 + ' – ' + m2 + ' ' + d2 + ', ' + end.getFullYear();
+    short = m1.slice(0, 3) + ' ' + d1 + ' – ' + m2.slice(0, 3) + ' ' + d2;
+  }
+  return { dates: long, short: short, start: isoDate_(first), end: isoDate_(end) };
+}
+
+// The Website tab as { label: value }, dates kept as dates
+function websiteValues_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.website);
+  const out = {};
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  const range = sheet.getRange(1, 1, sheet.getLastRow(), 2);
+  const shown = range.getDisplayValues();
+  range.getValues().forEach((line, i) => {
+    const label = String(line[0]).trim();
+    if (label && !(label in out)) out[label] = isDate_(line[1]) ? line[1] : typeof line[1] === 'number' ? line[1] : clean_(shown[i][1], 20000);
+  });
+  return out;
+}
+
+// The details file the website reads (src/data/details/<year>.json). Only what the Sheet sets;
+// the rest comes from the year's .yaml file.
+function websiteDetails_(ctx) {
+  const v = websiteValues_(ctx);
+  const text = (label) => (isDate_(v[label]) ? longDate_(v[label]) : clean_(v[label], 300));
+  const state = (label) => (OPEN_STATES.indexOf(text(label)) !== -1 ? text(label) : OPEN_STATES[0]);
+  const out = { year: ctx.year };
+
+  const when = dateRange_(v['First day'], v['Last day']);
+  if (when) Object.assign(out, { dates: when.dates, start_date: when.start, end_date: when.end, short_dates: when.short });
+  else if (text('First day')) out.dates = text('First day');
+  const venue = text('Venue');
+  const city = text('City');
+  if (venue) out.venue = venue;
+  if (city) Object.assign(out, { location: city, short_location: city });
+  if (out.dates) out.summary = out.dates + (city ? ' in ' + city : '') + '.';
+  else if (city) out.summary = 'In ' + city + '. Dates to be announced.';
+
+  const opens = text('Call for abstracts opens');
+  const deadline = text('Abstract deadline');
+  const decisions = text('Decisions sent');
+  const regOpens = text('Registration opens');
+  out.key_dates = [
+    { milestone: 'Call for abstracts opens', date: opens || TBA },
+    { milestone: 'Abstract deadline', date: deadline || TBA },
+  ];
+  if (decisions) out.key_dates.push({ milestone: 'Decisions sent', date: decisions });
+  out.key_dates.push({ milestone: 'Registration opens', date: regOpens || TBA }, { milestone: 'Workshop', date: out.dates || TBA });
+
+  const call = state('Abstract form');
+  out.abstracts = {
+    open: call === 'Open',
+    status: call,
+    notice: { 'Not yet open': 'The call for abstracts is not open yet.', Open: 'The call for abstracts is open.', Closed: 'The call for abstracts is closed.' }[call],
+    notice_detail: call === 'Open'
+      ? (deadline ? 'Send your abstract by ' + deadline + '.' : 'Send your abstract with the form on this page.')
+      : call === 'Closed'
+        ? 'Thank you to everyone who sent an abstract. Decisions are sent by email.'
+        : (opens ? 'Opening date: ' + opens + '.' : 'The opening date and the deadline will be posted on this page.'),
+    dates: [
+      { label: 'Call opens', date: opens || TBA },
+      { label: 'Deadline', date: deadline || TBA },
+      { label: 'Decisions', date: decisions || TBA },
+    ],
+  };
+  const words = Number(v['Abstract word limit']);
+  if (words > 0) out.abstracts.word_limit = String(Math.round(words));
+
+  const reg = state('Registration status');
+  const checkout = clean_(v['Checkout link'], 20000);
+  const prices = {};
+  Object.keys(v).forEach((label) => {
+    const match = /^(.+) price$/.exec(label);
+    if (!match || !has_(v[label])) return;
+    prices[match[1]] = typeof v[label] === 'number' ? '$' + v[label] : clean_(v[label], 60);
+  });
+  const isLink = /^https?:\/\/\S+$/i.test(checkout);
+  out.registration = {
+    status: reg,
+    notice: { 'Not yet open': 'Registration is not open yet.', Open: 'Registration is open.', Closed: 'Registration is closed.' }[reg],
+    notice_detail: reg === 'Open'
+      ? (!checkout ? 'The checkout will appear on this page shortly.'
+        : isLink ? 'Choose your pass, then select Register now below.' : 'Choose your pass, then register through the checkout below.')
+      : reg === 'Closed'
+        ? 'Registration for ASTRA ' + ctx.year + ' has closed. Write to the organizers with any questions.'
+        : (regOpens ? 'Opening date: ' + regOpens + '.' : 'The opening date and rates will be posted on this page.'),
+    prices: prices,
+  };
+  if (reg === 'Open' && checkout) {
+    if (isLink) out.registration.checkout_link = checkout;
+    else out.registration.checkout_embed = checkout;
+  }
+  const packet = text('Sponsorship packet');
+  if (packet) out.sponsorship = { packet: packet };
+
+  out.stage = reg === 'Open' ? 'Registration open' : call === 'Open' ? 'Call for abstracts open' : out.dates ? 'Dates announced' : 'In planning';
+  return out;
+}
+
+// "Publish event details"
+function publishDetails_(ctx) {
+  const token = ctx.props.getProperty('GITHUB_TOKEN');
+  if (!token) return NEEDS_KEY;
+  const details = websiteDetails_(ctx);
+  const files = {};
+  files['src/data/details/' + ctx.year + '.json'] = textBytes_(JSON.stringify(details, null, 2) + '\n');
+  const changed = commitFiles_(token, files, '', 'Update the ' + ctx.year + ' event details');
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
+  const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase() + '.';
+  if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary;
+  return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary;
+}
+
+// ---------------------------------------------------------------------------
+//  Recordings and photos for the past workshop page
+// ---------------------------------------------------------------------------
+
+const RECORDING_COLUMNS = [
+  ['title', 'Title', 380, 'What the video is, like "Keynote: Why Space Robotics Needs Better Simulators".'],
+  ['link', 'YouTube link', 380, 'The video\'s address on YouTube, like https://www.youtube.com/watch?v=… or https://youtu.be/…'],
+  ['check', 'Check', 280, 'Set automatically.'],
+];
+const MAX_PHOTOS = 40;
+
+function buildRecordingsTab_(sheet) {
+  headerRow_(sheet, RECORDING_COLUMNS, 2, 3);
+  const rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 1, rows, RECORDING_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
+  sheet.getRange(1, RECORDING_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
+}
+
+// The 11-character video id in any YouTube address, or ''
+function youtubeId_(link) {
+  const value = clean_(link, 500);
+  const match = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/.exec(value);
+  if (match) return match[1];
+  return /^[\w-]{11}$/.test(value) ? value : '';
+}
+
+// The Recordings tab as [{ title, youtube }], with its Check column filled in
+function recordings_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.recordings);
+  const list = [];
+  if (!sheet || sheet.getLastRow() < 2) return list;
+  const checks = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues().map((line) => {
+    if (!has_(line[0]) && !has_(line[1])) return [''];
+    const id = youtubeId_(line[1]);
+    if (!id) return ['This is not a YouTube video link, so it is left out'];
+    list.push({ title: clean_(line[0], 300), youtube: id });
+    return ['OK'];
+  });
+  writeColumn_(sheet, RECORDING_COLUMNS.length, checks);
+  return list;
+}
+
+// Photos in this year's 05 Conference Photos > Website picks folder, by file name
+function photoPicks_(ctx) {
+  const yearFolder = DriveApp.getFileById(ctx.book.getId()).getParents().next();
+  const folder = folderPath_(yearFolder, PHOTO_PICKS);
+  const files = [];
+  const found = folder.getFiles();
+  while (found.hasNext()) {
+    const file = found.next();
+    if (!file.isTrashed() && /^image\//.test(file.getMimeType())) files.push(file);
+  }
+  files.sort((a, b) => a.getName().localeCompare(b.getName()));
+  return files;
+}
+
+// The website files for recordings and photos: src/data/archive/<year>.json and src/assets/photos/<year>/
+function mediaFiles_(ctx) {
+  const dir = 'src/assets/photos/' + ctx.year + '/';
+  const files = {};
+  const photos = [];
+  const skipped = [];
+  const picks = photoPicks_(ctx);
+  picks.slice(0, MAX_PHOTOS).forEach((file) => {
+    const image = imageBytes_(file, 1600);
+    if (!image) {
+      skipped.push(file.getName());
+      return;
+    }
+    const name = 'photo-' + pad2_(photos.length + 1) + '.' + image.ext;
+    files[dir + name] = image.bytes;
+    photos.push({ file: name, alt: clean_(file.getDescription(), 300) || 'Photo ' + (photos.length + 1) + ' from ASTRA ' + ctx.year });
+  });
+  const recordings = recordings_(ctx);
+  files['src/data/archive/' + ctx.year + '.json'] = textBytes_(JSON.stringify({ year: ctx.year, recordings: recordings, photos: photos }, null, 2) + '\n');
+  return { files: files, dir: dir, recordings: recordings.length, photos: photos.length, skipped: skipped, extra: Math.max(picks.length - MAX_PHOTOS, 0) };
+}
+
+function mediaNote_(media) {
+  let note = media.recordings + ' recording' + (media.recordings === 1 ? '' : 's') + ' and ' + media.photos + ' photo' + (media.photos === 1 ? '' : 's');
+  if (media.skipped.length) note += '. Could not read: ' + media.skipped.join(', ');
+  if (media.extra) note += '. Only the first ' + MAX_PHOTOS + ' photos are used';
+  return note + '.';
+}
+
+// "Publish recordings and photos"
+function publishMedia_(ctx) {
+  const token = ctx.props.getProperty('GITHUB_TOKEN');
+  if (!token) return NEEDS_KEY;
+  const media = mediaFiles_(ctx);
+  const changed = commitFiles_(token, media.files, media.dir, 'Update the ' + ctx.year + ' recordings and photos');
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
+  if (!changed) return 'Checked at ' + when + '. The website already has these: ' + mediaNote_(media);
+  return 'Published at ' + when + ': ' + mediaNote_(media) + ' They show on the ASTRA ' + ctx.year + ' past workshop page once this year is archived (about 2 minutes after publishing if it already is).';
+}
+
+// ---------------------------------------------------------------------------
 //  Archive this year: next year's folder and Sheet, and the website moves on
 // ---------------------------------------------------------------------------
 
@@ -1465,6 +2112,7 @@ function archiveYear_(ctx) {
   };
   const texts = repoTexts_(token, Object.keys(paths).map((key) => paths[key]));
   const changes = archiveFiles_({ edition: texts[paths.edition], next: texts[paths.next], template: texts[paths.template], site: texts[paths.site] }, year, next);
+  const media = mediaFiles_(ctx); // recordings and photos go to the archive page in the same commit
 
   // 2. Next year's folder and Sheet, with this year's email wording and settings
   const made = buildYear_(next, DriveApp.getFolderById(ctx.props.getProperty('SERIES_ID')));
@@ -1472,9 +2120,9 @@ function archiveYear_(ctx) {
   if (made.created) carryOver_(ctx.book, book);
 
   // 3. The website: this year becomes a past workshop, next year the upcoming one
-  const files = {};
+  const files = media.files;
   Object.keys(changes).forEach((key) => { files[paths[key]] = textBytes_(changes[key]); });
-  commitFiles_(token, files, '', 'Archive ASTRA ' + year + ' and start ASTRA ' + next);
+  commitFiles_(token, files, media.dir, 'Archive ASTRA ' + year + ' and start ASTRA ' + next);
 
   // 4. The forms, the portal, the timer and the edit trigger switch to the new Sheet
   ctx.props.setProperties({
@@ -1491,7 +2139,7 @@ function archiveYear_(ctx) {
     start.getRange(2, 1).setValue('Archived on ' + when + '. Abstracts, messages and the portal now use the ASTRA ' + next + ' Sheet: ' + book.getUrl())
       .setFontColor('#8A5A00').setFontWeight('bold').setWrap(true);
   }
-  return 'Done on ' + when + '. ASTRA ' + year + ' moves to Past Workshops on the website in about 2 minutes. The ASTRA ' + next + ' Sheet is in Drive > ' + SERIES_FOLDER + ' > ASTRA Workshop ' + next + ': ' + book.getUrl();
+  return 'Done on ' + when + '. ASTRA ' + year + ' moves to Past Workshops on the website in about 2 minutes, with ' + mediaNote_(media) + ' The ASTRA ' + next + ' Sheet is in Drive > ' + SERIES_FOLDER + ' > ASTRA Workshop ' + next + ': ' + book.getUrl();
 }
 
 // The website's data files after archiving: { edition, next, site } with only the files that change.
@@ -1618,10 +2266,15 @@ function buildSheet_(book, year) {
   const first = book.getSheets()[0];
   first.setName(TAB.start);
   const people = book.insertSheet(TAB.people);
-  buildProgramTab_(book.insertSheet(TAB.program));
+  const program = book.insertSheet(TAB.program);
+  buildGuestsTab_(book.insertSheet(TAB.guests));
+  buildWebsiteTab_(book.insertSheet(TAB.website), year);
+  buildRecordingsTab_(book.insertSheet(TAB.recordings));
   const registrations = book.insertSheet(TAB.registrations);
   const emails = book.insertSheet(TAB.emails);
   const settings = book.insertSheet(TAB.settings);
+  buildNamesTab_(book.insertSheet(TAB.names));
+  buildProgramTab_(program, book);
 
   // Participants
   const rows = people.getMaxRows();
@@ -1650,6 +2303,7 @@ function buildSheet_(book, year) {
     rule('Accepted', '#DDF3FD', '#0A4C78'),
     rule('Not accepted', '#F1F1F1', '#6B6B6B'),
   ]);
+  notYetRule_(people, col('inProgram'));
   const systemFrom = col('token');
   people.hideColumns(systemFrom, COLUMNS.length - systemFrom + 1);
 
@@ -1697,8 +2351,9 @@ function buildStartTab_(sheet, year) {
     ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
     ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],
     ['7. Change the email wording in the Emails tab, and the deadline and options in Settings.', '', '', ''],
-    ['8. Build the schedule in the Program tab. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled.', '', '', ''],
-    ['9. After the workshop, tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.', '', '', ''],
+    ['8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.', '', '', ''],
+    ['9. Build the schedule in the Program tab, picking names in "Add a speaker". Add anyone not in Participants to the Guests tab first. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled. The In program column of Participants shows who is not placed yet.', '', '', ''],
+    ['10. After the workshop, add the YouTube links to the Recordings tab and the best photos to 05 Conference Photos > Website picks, then tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.', '', '', ''],
     ['', '', '', ''],
     ['Actions', 'Tick', 'What it does', 'Last result'],
   ];
@@ -1720,5 +2375,5 @@ function buildStartTab_(sheet, year) {
 
 // Exposed for tests run outside Google
 if (typeof module !== 'undefined') {
-  module.exports = { archiveFiles_, clean_, safe_, firstName_, personName_, nameKey_, slug_, splitNames_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
+  module.exports = { archiveFiles_, youtubeId_, dateRange_, driveId_, clean_, safe_, firstName_, personName_, nameKey_, slug_, splitNames_, extension_, wordCount_, requirements_, missingKeys_, statusOf_, decisionPlan_, nextId_, fill_, emailHtml_, ROLES, ITEMS, COLUMNS };
 }

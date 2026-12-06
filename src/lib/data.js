@@ -18,6 +18,13 @@ const editionTexts = import.meta.glob('../data/editions/*.yaml', {
 // with the speakers' photos in src/assets/speakers/<year>/. Never edited by hand.
 const programFiles = import.meta.glob('../data/program/*.json', { eager: true, import: 'default' });
 const speakerPhotos = import.meta.glob('../assets/speakers/*/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
+// Event details from the Sheet's Website tab ("Publish event details"): dates, venue, key dates,
+// whether the call and registration are open. Anything set there wins over the .yaml file.
+const detailFiles = import.meta.glob('../data/details/*.json', { eager: true, import: 'default' });
+// Recordings and photos from the Sheet ("Publish recordings and photos"), with the photos in
+// src/assets/photos/<year>/. Never edited by hand.
+const mediaFiles = import.meta.glob('../data/archive/*.json', { eager: true, import: 'default' });
+const eventPhotos = import.meta.glob('../assets/photos/*/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
 
 /* ---- Links ------------------------------------------------------------------
    Links to the site's own pages and files are written with link('about/')
@@ -216,54 +223,72 @@ function readEdition(path, source) {
   const status = text(raw.status).toLowerCase();
   if (status !== 'upcoming' && status !== 'past') fail(file, '"status:" must be upcoming or past.');
 
+  const sheet = detailFiles[`../data/details/${year}.json`] ?? {};
+  const media = mediaFiles[`../data/archive/${year}.json`] ?? {};
+  // The Sheet's value when it has one, otherwise the .yaml file's
+  const pick = (fromSheet, fromFile) => text(fromSheet) || text(fromFile);
+  const sheetCall = sheet.abstracts ?? {};
+  const sheetReg = sheet.registration ?? {};
   const abstracts = raw.abstracts ?? {};
   const registration = raw.registration ?? {};
   const published = publishedProgram(year);
+  const sheetPhotos = list(media.photos)
+    .map((photo) => ({ src: eventPhotos[`../assets/photos/${year}/${text(photo.file)}`], file: '', alt: text(photo.alt) }))
+    .filter((photo) => photo.src);
 
   return {
     year,
     status,
     file,
     name: `ASTRA ${year}`,
-    stage: text(raw.stage),
-    summary: text(raw.summary),
-    shortDates: text(raw.short_dates),
-    shortLocation: text(raw.short_location),
+    // True once "Publish event details" has run for this year
+    detailsFromSheet: Object.keys(sheet).length > 0,
+    stage: pick(sheet.stage, raw.stage),
+    summary: pick(sheet.summary, raw.summary),
+    shortDates: pick(sheet.short_dates, raw.short_dates),
+    shortLocation: pick(sheet.short_location, raw.short_location),
     themeLine: text(raw.theme_line),
-    dates: text(raw.dates) || 'To be announced',
-    startDate: text(raw.start_date),
-    endDate: text(raw.end_date),
-    venue: text(raw.venue) || 'To be announced',
-    location: text(raw.location),
+    dates: pick(sheet.dates, raw.dates) || 'To be announced',
+    startDate: pick(sheet.start_date, raw.start_date),
+    endDate: pick(sheet.end_date, raw.end_date),
+    venue: pick(sheet.venue, raw.venue) || 'To be announced',
+    location: pick(sheet.location, raw.location),
     hostedBy: text(raw.hosted_by),
     stats: list(raw.stats).map((stat) => ({ value: text(stat.value), label: text(stat.label) })),
     cardTitle: text(raw.card_title),
     cardText: text(raw.card_text),
     recap: text(raw.recap),
-    photos: list(raw.photos).map((photo) => ({ file: text(photo.file), alt: text(photo.alt) })),
-    keyDates: list(raw.key_dates).map((row) => ({ milestone: text(row.milestone), date: text(row.date) || 'To be announced' })),
+    // Photos from the Sheet are images the build optimizes (src); ones named in the .yaml file are in public/ (file)
+    photos: sheetPhotos.length > 0
+      ? sheetPhotos
+      : list(raw.photos).map((photo) => ({ src: undefined, file: text(photo.file), alt: text(photo.alt) })),
+    keyDates: list(list(sheet.key_dates).length > 0 ? sheet.key_dates : raw.key_dates)
+      .map((row) => ({ milestone: text(row.milestone), date: text(row.date) || 'To be announced' })),
 
     abstracts: {
-      open: abstracts.open === true,
-      status: text(abstracts.status) || 'Not yet open',
-      notice: text(abstracts.notice),
-      noticeDetail: text(abstracts.notice_detail),
-      wordLimit: text(abstracts.word_limit),
-      dates: list(abstracts.dates).map((row) => ({ label: text(row.label), date: text(row.date) || 'To be announced' })),
+      open: typeof sheetCall.open === 'boolean' ? sheetCall.open : abstracts.open === true,
+      status: pick(sheetCall.status, abstracts.status) || 'Not yet open',
+      notice: pick(sheetCall.notice, abstracts.notice),
+      noticeDetail: pick(sheetCall.notice_detail, abstracts.notice_detail),
+      wordLimit: pick(sheetCall.word_limit, abstracts.word_limit),
+      dates: list(list(sheetCall.dates).length > 0 ? sheetCall.dates : abstracts.dates)
+        .map((row) => ({ label: text(row.label), date: text(row.date) || 'To be announced' })),
       topics: list(abstracts.topics).map(text).filter(Boolean),
     },
 
     registration: {
-      status: text(registration.status) || 'Not yet open',
-      notice: text(registration.notice),
-      noticeDetail: text(registration.notice_detail),
+      status: pick(sheetReg.status, registration.status) || 'Not yet open',
+      notice: pick(sheetReg.notice, registration.notice),
+      noticeDetail: pick(sheetReg.notice_detail, registration.notice_detail),
       passes: list(registration.passes).map((pass) => ({
         name: text(pass.name),
         who: text(pass.who),
-        price: text(pass.price) || 'To be announced',
+        price: pick(sheetReg.prices?.[text(pass.name)], pass.price) || 'To be announced',
       })),
       ratesNote: text(registration.rates_note),
-      checkoutEmbed: text(registration.checkout_embed),
+      // The Sheet decides once it has been published, so closing registration there removes the checkout
+      checkoutEmbed: sheet.registration ? text(sheetReg.checkout_embed) : text(registration.checkout_embed),
+      checkoutLink: sheet.registration ? text(sheetReg.checkout_link) : text(registration.checkout_link),
     },
 
     programPublished: Boolean(published),
@@ -317,13 +342,14 @@ function readEdition(path, source) {
       summary: text(story.summary),
     })).filter((story) => story.title && story.url),
     recordingsNote: text(raw.recordings_note),
-    recordings: list(raw.recordings).map((video) => ({ title: text(video.title), youtube: text(video.youtube) })),
+    recordings: list(list(media.recordings).length > 0 ? media.recordings : raw.recordings)
+      .map((video) => ({ title: text(video.title), youtube: text(video.youtube) })),
     sponsors: sponsorGroups(raw.sponsors),
 
     sponsorship: {
       status: text(raw.sponsorship?.status) || 'Packages in preparation',
       headline: text(raw.sponsorship?.headline),
-      packet: text(raw.sponsorship?.packet),
+      packet: pick(sheet.sponsorship?.packet, raw.sponsorship?.packet),
     },
 
     // Page addresses for this year
@@ -353,6 +379,19 @@ if (upcomingList.length !== 1) {
 
 /** The next workshop */
 export const upcoming = upcomingList[0];
+
+// The announcement bar keeps up with the Sheet: while site.yaml still has the starting
+// "is in planning" sentence for this year, the published event details replace it.
+// Any other wording typed into site.yaml is left alone.
+const PLANNING_TEXT = 'is in planning. Dates and venue to be announced.';
+if (upcoming.detailsFromSheet && site.announcement.bold === upcoming.name && site.announcement.text === PLANNING_TEXT) {
+  const regOpen = upcoming.registration.status === 'Open';
+  const callOpen = upcoming.abstracts.open;
+  const when = upcoming.startDate ? `takes place ${upcoming.dates}${upcoming.location ? ` in ${upcoming.location}` : ''}.` : 'is in planning.';
+  site.announcement.text = when + (regOpen ? ' Registration is open.' : callOpen ? ' The call for abstracts is open.' : '');
+  if (regOpen) site.announcement.link = `/${upcoming.year}/registration/`;
+  else if (callOpen) site.announcement.link = `/${upcoming.year}/call-for-abstracts/`;
+}
 /** Past workshops, newest first */
 export const pastEditions = editions.filter((edition) => edition.status === 'past');
 /** The most recent past workshop, or undefined before the first one */

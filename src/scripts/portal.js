@@ -155,12 +155,48 @@ function start(root) {
     $('[data-left]').textContent = left.length ? 'Still to add: ' + left.join(', ') + '.' : '';
     $('[data-summary]').hidden = data.complete;
     $('[data-done]').hidden = !data.complete;
+    renderSlot(data.program);
     $('[data-ready]').hidden = false;
     $('[data-problem]').hidden = true;
     if (wasComplete === false && data.complete) {
       say('You are all set. We have everything we need from you.');
     }
     wasComplete = data.complete;
+  }
+
+  // ---------------------------------------------------------------- program slot
+  // Filled when the organizers publish the working or final program
+  function renderSlot(program) {
+    const box = $('[data-slot]');
+    const sessions = program && Array.isArray(program.sessions) ? program.sessions : [];
+    box.hidden = sessions.length === 0;
+    if (box.hidden) return;
+    const final = program.stage === 'final';
+    const chip = $('[data-slot-stage]', box);
+    chip.textContent = final ? 'Final program' : 'Working program';
+    chip.classList.toggle('status-live', final);
+    $('[data-slot-list]', box).replaceChildren(...sessions.map((session) => {
+      const item = document.createElement('li');
+      const when = document.createElement('strong');
+      when.textContent = [session.day, session.time].filter(Boolean).join(' · ') || 'Time to be confirmed';
+      const what = document.createElement('span');
+      const kind = session.kind === 'Moderator' ? 'Moderating' : session.kind;
+      what.textContent = [kind, session.title].filter(Boolean).join(': ');
+      item.append(when, what);
+      if (session.room) {
+        const room = document.createElement('span');
+        room.className = 'muted';
+        room.textContent = 'Room: ' + session.room;
+        item.append(room);
+      }
+      return item;
+    }));
+    $('[data-slot-note]', box).textContent = final
+      ? 'This is from the final program.'
+      : 'This is from the working program, so the day or time may still change. Check back here for the latest.';
+    const linkEl = $('[data-slot-link]', box);
+    linkEl.hidden = !/^https:\/\//.test(program.url || '');
+    if (!linkEl.hidden) linkEl.href = program.url;
   }
 
   // ---------------------------------------------------------------- bio

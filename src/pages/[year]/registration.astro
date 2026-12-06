@@ -4,7 +4,8 @@
    1. Title + status notice      "registration" in the data file
    2. Passes                     "passes" in the data file (an empty price shows "To be announced")
    3. How registration works
-   4. Checkout                   "checkout_embed" in the data file, once registration opens
+   4. Checkout                   the Sheet's "Checkout link" (a link shows a Register button, embed
+                                 code shows the checkout itself), once registration is Open
    5. Questions
    ============================================================================= */
 import Page from '../../layouts/Page.astro';
@@ -15,6 +16,10 @@ export function getStaticPaths() {
   return [{ params: { year: String(upcoming.year) } }];
 }
 const reg = upcoming.registration;
+// Embed code puts the checkout on this page; a plain link sends people to the ticket site
+const linkOnly = !reg.checkoutEmbed && Boolean(reg.checkoutLink);
+const closed = reg.status === 'Closed';
+const isOpen = reg.status === 'Open';
 ---
 <Page title={`Registration · ${upcoming.name}`} description={`Registration for ${upcoming.name}: passes, rates and how to register.`} current="register" edition="register">
   <section class="section">
@@ -49,7 +54,7 @@ const reg = upcoming.registration;
             </tbody>
           </table>
         </div>
-        {reg.ratesNote && <p class="small muted">{reg.ratesNote}</p>}
+        {reg.ratesNote && !isOpen && !closed && <p class="small muted">{reg.ratesNote}</p>}
       </div>
     </div>
   </section>
@@ -58,23 +63,31 @@ const reg = upcoming.registration;
   <section class="section band-mist" aria-labelledby="how-title">
     <div class="container">
       <div class="section-head">
-        <p class="label">How It Will Work</p>
-        <h2 class="statement" id="how-title">Register and pay on this page.</h2>
+        <p class="label">{isOpen ? 'How It Works' : 'How It Will Work'}</p>
+        <h2 class="statement" id="how-title">{linkOnly ? 'Register and pay online.' : 'Register and pay on this page.'}</h2>
       </div>
       <ol class="steps">
         <li><strong>Choose a Pass</strong><span>Pick the pass that fits you.</span></li>
         <li><strong>Enter Your Details</strong><span>Tell us who is attending.</span></li>
-        <li><strong>Pay Securely</strong><span>Checkout happens here, without leaving the site.</span></li>
+        <li><strong>Pay Securely</strong><span>{linkOnly ? 'Checkout happens on our secure ticket page.' : 'Checkout happens here, without leaving the site.'}</span></li>
         <li><strong>Get Your Confirmation</strong><span>A confirmation is sent to your email.</span></li>
       </ol>
 
       <!-- 4. Checkout -->
       {reg.checkoutEmbed ? (
         <div class="checkout" style="margin-top: clamp(32px, 4vw, 52px);" set:html={reg.checkoutEmbed} />
+      ) : linkOnly ? (
+        <div class="register-cta" style="margin-top: clamp(32px, 4vw, 52px);">
+          <div class="stack" style="gap: 6px;">
+            <strong class="h3">Registration is open</strong>
+            <span class="body muted">Choose your pass and pay on the secure ticket page.</span>
+          </div>
+          <a class="btn btn-navy" href={reg.checkoutLink} rel="noopener">Register now <Icon name="external" /></a>
+        </div>
       ) : (
         <div class="slot" style="margin-top: clamp(32px, 4vw, 52px); min-height: 220px;">
           <Icon name="lock" />
-          <span>Secure checkout appears here when registration opens</span>
+          <span>{closed ? 'Registration is closed' : 'Secure checkout appears here when registration opens'}</span>
         </div>
       )}
     </div>
@@ -88,10 +101,15 @@ const reg = upcoming.registration;
         <h2 class="statement" id="faq-title">Before you register.</h2>
       </div>
       <div class="faq">
-        {reg.checkoutEmbed ? (
+        {reg.checkoutEmbed || linkOnly ? (
           <details>
             <summary>How do I register?</summary>
-            <div class="answer"><p>Choose your pass in the checkout above and pay there. A confirmation is sent to your email.</p></div>
+            <div class="answer"><p>{linkOnly ? 'Select Register now above, then choose your pass on the ticket page and pay there.' : 'Choose your pass in the checkout above and pay there.'} A confirmation is sent to your email.</p></div>
+          </details>
+        ) : closed ? (
+          <details>
+            <summary>Can I still register?</summary>
+            <div class="answer"><p>Online registration has closed. If you still need to attend, write to the organizers below.</p></div>
           </details>
         ) : (
           <details>

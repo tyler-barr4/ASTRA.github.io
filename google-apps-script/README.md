@@ -25,9 +25,17 @@ workflow behind the website:
    tick **Publish working program** on the Start here tab, then **Publish
    final program** once it is settled. The website's Program page
    (`/2027/program/`) then shows the schedule, the speakers with their photo,
-   talk and bio, the panels and every accepted poster. See
-   [Publishing the program](#publishing-the-program) below.
-7. **Archive**: after the workshop, **Archive this year** moves it to Past
+   talk and bio, the panels and every accepted poster. Each speaker's portal
+   shows their day and time. See [Publishing the program](#publishing-the-program).
+7. **Event details**: dates, venue, key dates, prices, the checkout link and
+   whether the call for abstracts and registration are open go in the
+   **Website** tab. **Publish event details** puts them on the ASTRA pages.
+   See [Event details](#event-details).
+8. **Recordings and photos**: after the workshop, YouTube links go in the
+   **Recordings** tab and the best photos in `05 Conference Photos/Website
+   picks`. **Publish recordings and photos** puts them on the past workshop
+   page. See [Recordings and photos](#recordings-and-photos).
+9. **Archive**: after the workshop, **Archive this year** moves it to Past
    Workshops on the website and starts the next year with a new Drive folder
    and a blank Sheet. See [Archive this year](#archive-this-year).
 
@@ -49,9 +57,25 @@ ASTRA Workshop/
     02 Speakers/  Talks/  Posters/  Panelists/  Keynotes/
     03 Sponsors/
     04 Program/
-    05 Conference Photos/
+    05 Conference Photos/  Website picks/
     06 Conference Recordings/
 ```
+
+## The Sheet's tabs
+
+| Tab | What it is for |
+| --- | --- |
+| Start here | The day-to-day steps and the action boxes |
+| Participants | One row per person; the script fills the gray columns |
+| Program | The schedule for the Program page |
+| Guests | People on the program who did not send an abstract (a dean, a sponsor) |
+| Website | Dates, venue, key dates, prices, checkout link, open or closed |
+| Recordings | YouTube links for the past workshop page |
+| Registrations | Paste the checkout export here |
+| Emails, Settings | Wording and options |
+
+A hidden **Names** tab holds the list behind the Program tab's name picker.
+Leave it alone; the script rebuilds it.
 
 ## Files
 
@@ -93,19 +117,47 @@ then have to go into `site.yaml`.)
 
 One row per session: **Day** (for example `Day 1 · Thursday, March 4`), an
 optional **Day theme**, **Time**, **Kind** (Keynote, Talk, Panel, Break and so
-on), **Title**, **Speakers**, **Moderator** and **Room**.
+on), **Title**, **Speakers**, **Add a speaker**, **Moderator** and **Room**.
 
-- Type speakers' names in **Speakers**, separated by commas. A name that
-  matches an accepted participant picks up their affiliation, and they get a
-  speaker card with their photo and bio. Leave **Title** empty for a single
-  speaker's talk to use the title they submitted.
+- **Add a speaker** is a drop-down of every accepted participant and guest.
+  Pick a name and it moves into **Speakers** (added after any already there),
+  and the drop-down clears for the next one. You can also type names in
+  **Speakers** yourself, separated by commas.
+- A name that matches an accepted participant picks up their affiliation, and
+  they get a speaker card with their photo and bio. Leave **Title** empty for
+  a single speaker's talk to use the title they submitted.
 - Photos and bios appear only for people who ticked "Show my photo and bio"
   in the portal. Their name and talk are shown either way.
 - The gray **Check** column says what each row will show, for example
-  "no bio yet from Jane Smith" or "Sam Rivers is not an accepted participant,
-  so is shown as typed".
+  "no bio yet from Jane Smith" or "Sam Rivers is not an accepted participant
+  or a guest, so is shown as typed".
 - Posters are listed from the Participants tab (every accepted Poster), so
-  they need no rows.
+  they need no rows. They are placed at the first session whose Kind has
+  "poster" in it.
+
+### Guests
+
+For someone on the program who did not send an abstract, such as a dean
+giving a welcome or a sponsor on a panel, add a row to the **Guests** tab:
+**Name**, **Affiliation**, **Bio** and **Photo** (a Google Drive link to the
+photo, shared so the ASTRA account can open it). Guests then appear in the
+**Add a speaker** list and get a speaker card like everyone else. The
+**Check** column says if the photo link cannot be opened.
+
+### Who is not placed yet
+
+The Participants tab's **In program** column shows where each accepted person
+is, for example `Thursday, October 7 · 9:00 AM`, or **Not yet** (amber) for
+someone accepted who is not on the Program tab. Posters show "With the
+posters". The publish boxes also list anyone not placed yet.
+
+### In the speaker portal
+
+Once a program is published, each speaker's portal shows **Your Place in the
+Program**: their day, time, session and room, marked "Working program" or
+"Final program", with a link to the full program. A moderator sees the panel
+they moderate. The portal shows what was last published, so changes in the
+Program tab reach it when you tick a publish box again.
 
 ### Working or final
 
@@ -122,6 +174,50 @@ to `src/assets/speakers/<year>/` in one commit, and the site rebuilds in about
 two minutes. Don't edit those files by hand: the next publish replaces them.
 The Program page and its menu links appear after the first publish. To take
 the page down again, empty the Program tab and tick either box.
+
+## Event details
+
+The **Website** tab holds the details the ASTRA pages show: **First day** and
+**Last day**, **Venue**, **City**, the **Key dates**, the **Abstract form**
+(Not yet open, Open or Closed), **Abstract word limit**, **Registration
+status** (Not yet open, Open or Closed), the three prices, **Checkout link**
+and **Sponsorship packet** (a link to the PDF).
+
+Tick **Publish event details** on Start here after a change. It saves
+`src/data/details/<year>.json` and the pages update in about two minutes:
+
+- Dates, venue and key dates on the home page, the ASTRA 2027 overview and
+  the top banner (while `site.yaml` still has the starting "is in planning"
+  sentence; your own wording there is left alone).
+- **Abstract form Open** makes the Call for Abstracts form send for real.
+  **Closed** replaces the form with a short "Submissions have closed" message.
+- **Registration status Open** with a **Checkout link** shows a **Register
+  now** button that goes to the ticket page. Paste embed code from the ticket
+  site instead of a link to show the checkout on the page itself. **Closed**
+  takes the button away.
+
+Anything left empty keeps what `src/data/editions/<year>.yaml` says, so the
+yaml file still works for things the tab does not cover.
+
+## Recordings and photos
+
+After the workshop:
+
+1. **Recordings tab**: a **Title** and **YouTube link** per video. The
+   **Check** column says if a link is not a YouTube video.
+2. **Photos**: copy the best photos (40 at most) into
+   `05 Conference Photos/Website picks`. They show in name order, so number
+   them (`01 Opening.jpg`) to set the order. A photo's Drive **description**
+   becomes its text for screen readers; without one it says "Photo 3 from
+   ASTRA 2027". Large photos and iPhone HEIC photos are resized by Google.
+3. Tick **Publish recordings and photos**. The files go to
+   `src/data/archive/<year>.json` and `src/assets/photos/<year>/`.
+
+They show on the past workshop page (a **Photos** tab, the **Recordings**
+tab, and the first three photos on the home page), so they appear once the
+year is archived. **Archive this year** also publishes them. After archiving,
+the old Sheet's **Publish recordings and photos** box still works for late
+videos; every other box there says to use the new Sheet.
 
 ### The GitHub key (once)
 
@@ -174,8 +270,10 @@ If something stops it part way (for example an expired GitHub key), the row
 says what went wrong. Fix that and tick the box twice again: it picks up where
 it stopped and does not make a second folder or Sheet.
 
+Archive also publishes the Recordings tab and the Website picks photos.
+
 Things to add by hand afterwards, in `src/data/editions/2027.yaml`: the recap,
-stats, photos, recordings and anything else listed in
+stats, news stories, sponsors and anything else listed in
 [HOW-TO-UPDATE.md, section 10](../HOW-TO-UPDATE.md#10-start-a-new-workshop-year).
 
 ## Limits worth knowing

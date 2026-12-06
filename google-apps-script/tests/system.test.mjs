@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import { parse } from 'yaml';
 import { makeGoogle } from './google.mjs';
 
+const ACTIONS = ['Check everything now', 'Send reminders now', 'Publish event details', 'Publish working program', 'Publish final program', 'Publish recordings and photos', 'Archive this year'];
+const settingRow = (sheet, label) => sheet.cells.findIndex((line) => line[0] === label) + 1;
+
 function ready() {
   const g = makeGoogle();
   // An older year folder, made by hand before the system existed
@@ -56,10 +59,18 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   const speakers = y2027.folders().find((f) => f.name === '02 Speakers');
   assert.deepEqual(speakers.folders().map((f) => f.name).sort(), ['Keynotes', 'Panelists', 'Posters', 'Talks']);
   assert.equal(y2027.files()[0].name, 'ASTRA 2027 Workshop Sheet');
-  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Registrations', 'Emails', 'Settings']);
-  assert.equal(g.tab('Program').cells[0].join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Moderator|Room|Check');
+  const photos = y2027.folders().find((f) => f.name === '05 Conference Photos');
+  assert.deepEqual(photos.folders().map((f) => f.name), ['Website picks']);
+  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Registrations', 'Emails', 'Settings', 'Names']);
+  assert.equal(g.tab('Program').cells[0].join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Add a speaker|Moderator|Room|Check');
+  assert.equal(g.tab('Guests').cells[0].join('|'), 'Name|Affiliation|Bio|Photo|Check');
+  assert.equal(g.tab('Recordings').cells[0].join('|'), 'Title|YouTube link|Check');
+  assert.equal(g.tab('Website').get(settingRow(g.tab('Website'), 'Abstract form'), 2), 'Not yet open');
   const actions = g.tab('Start here').cells.filter((line) => line[1] === false).map((line) => line[0]);
-  assert.deepEqual(actions, ['Check everything now', 'Send reminders now', 'Publish working program', 'Publish final program', 'Archive this year']);
+  assert.deepEqual(actions, ACTIONS);
+  const headers = g.tab('Participants').cells[0];
+  assert.equal(headers.indexOf('In program'), headers.indexOf('Registered') + 1);
+  assert.equal(headers[headers.length - 1], 'Published slot');
   assert.equal(g.tab('Participants').cells[0][0], 'ID');
   assert.equal(g.tab('Emails').cells.length >= 7, true);
   assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
@@ -483,9 +494,9 @@ const tick = (g, label) => {
 
 test('the Program tab checks names against Participants', () => {
   const g = withSpeakers();
-  const check = (row) => g.tab('Program').get(row, 9);
+  const check = (row) => g.tab('Program').get(row, g.tab('Program').cells[0].indexOf('Check') + 1);
   assert.equal(check(2), 'OK');
-  assert.equal(check(3), 'Grace Hopper chose not to show a photo or bio; Pat Unknown is not an accepted participant, so is shown as typed');
+  assert.equal(check(3), 'Grace Hopper chose not to show a photo or bio; Pat Unknown is not an accepted participant or a guest, so is shown as typed');
   assert.equal(check(4), 'OK');
   assert.equal(check(5), '', 'empty rows stay empty');
   assert.equal(check(6), 'OK');
@@ -555,37 +566,57 @@ test('Publish working program puts the program, photos and bios on the website i
   assert.match(tick(g, 'Publish working program'), /^Stopped with a problem: GitHub did not accept the key/);
 });
 
-test('the 2027 Sheet, made before these existed, gets the Program tab and the new boxes', () => {
+test('the 2027 Sheet, made before these existed, gets the new tabs, columns and boxes', () => {
   const g = ready();
+  g.form(abstract());
   const book = g.book();
-  book.sheets.splice(book.sheets.findIndex((s) => s.name === 'Program'), 1);
+  ['Program', 'Guests', 'Website', 'Recordings', 'Names'].forEach((name) => book.sheets.splice(book.sheets.findIndex((s) => s.name === name), 1));
+  // Participants as first made: no In program or Published slot column
+  const people = g.tab('Participants');
+  const drop = (header) => { const col = people.cells[0].indexOf(header); people.cells.forEach((line) => line.splice(col, 1)); };
+  drop('In program');
+  drop('Published slot');
   const start = g.tab('Start here');
-  // As it was first made: "Update website" was the last box, with a note below it
-  const first = startRow(g, 'Publish working program');
-  start.cells[first - 1] = ['Update website', false, 'old text', 'Published at Mar 1, 9:00 AM'];
-  start.cells[first] = ['A note under the boxes', '', '', ''];
-  start.cells[first + 1] = [];
-  delete start.checkboxes[(first + 1) + ',2'];
-  delete start.checkboxes[(first + 2) + ',2'];
+  // As it was first made: "Update website" after the two boxes, with a note below it
+  const first = startRow(g, 'Check everything now');
+  start.cells.splice(first - 1, 7, ['Check everything now', false, 'a', ''], ['Send reminders now', false, 'b', ''],
+    ['Update website', false, 'old text', 'Published at Mar 1, 9:00 AM'], ['A note under the boxes', '', '', '']);
+  Object.keys(start.checkboxes).forEach((key) => delete start.checkboxes[key]);
+  [0, 1, 2].forEach((i) => { start.checkboxes[(first + i) + ',2'] = true; });
   g.call('runChecks');
-  assert.deepEqual(book.getSheets().map((s) => s.getName()).slice(0, 3), ['Start here', 'Participants', 'Program']);
+  assert.deepEqual(book.getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Registrations', 'Emails', 'Settings', 'Names']);
   const labels = () => start.cells.map((line) => (line || [])[0]);
-  assert.deepEqual(labels().slice(first - 3, first + 3), ['Check everything now', 'Send reminders now', 'Publish working program', 'Publish final program', 'Archive this year', 'A note under the boxes']);
-  assert.equal(start.get(first, 4), 'Published at Mar 1, 9:00 AM', 'its last result stays');
-  assert.match(start.get(first, 3), /working program/);
-  assert.equal(start.checkboxes[(first + 1) + ',2'], true);
-  assert.equal(start.checkboxes[(first + 2) + ',2'], true);
+  assert.deepEqual(labels().slice(first - 1, first + 7), ACTIONS.concat('A note under the boxes'));
+  const working = startRow(g, 'Publish working program');
+  assert.equal(start.get(working, 4), 'Published at Mar 1, 9:00 AM', 'its last result stays');
+  assert.match(start.get(working, 3), /working program/);
+  ACTIONS.forEach((label) => assert.equal(start.checkboxes[startRow(g, label) + ',2'], true, label));
+  const headers = people.cells[0];
+  assert.equal(headers.indexOf('In program'), headers.indexOf('Registered') + 1, 'In program goes next to Registered');
+  assert.equal(headers[headers.length - 1], 'Published slot');
+  assert.equal(g.people()[0].Name, 'Ada María Lovelace-Byron', 'rows keep their values');
+  assert.equal(g.people()[0].Status, 'Submitted');
   g.call('runChecks');
   assert.equal(book.getSheets().filter((s) => s.getName() === 'Program').length, 1, 'added once');
   assert.equal(labels().filter((label) => label === 'Archive this year').length, 1, 'added once');
+  assert.equal(people.cells[0].filter((header) => header === 'In program').length, 1, 'added once');
+
+  // A Program tab made before "Add a speaker": the column goes in after Speakers, entries move along
+  const program = g.tab('Program');
+  const add = program.cells[0].indexOf('Add a speaker');
+  program.cells.forEach((line) => line.splice(add, 1));
+  program.set(2, 1, 'Thursday, October 7');
+  program.set(2, program.cells[0].indexOf('Speakers') + 1, 'Ada María Lovelace-Byron');
+  program.set(2, program.cells[0].indexOf('Room') + 1, 'Hall C');
+  g.call('runChecks');
+  assert.equal(program.cells[0].join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Add a speaker|Moderator|Room|Check');
+  assert.equal(program.get(2, 9), 'Hall C');
 });
 
 // The website files Archive this year reads, as they are in this repository
 function seedWebsite(g, paths = ['src/data/editions/2027.yaml', 'src/data/site.yaml', 'src/data/templates/next-year.yaml']) {
   paths.forEach((path) => g.github.seed(path, fs.readFileSync(new URL('../../' + path, import.meta.url), 'utf8')));
 }
-const settingRow = (sheet, label) => sheet.cells.findIndex((line) => line[0] === label) + 1;
-
 test('Archive this year asks first, then starts next year in Drive, the Sheet and on the website', () => {
   const g = ready();
   g.form(abstract());
@@ -611,7 +642,7 @@ test('Archive this year asks first, then starts next year in Drive, the Sheet an
 
   g.advance(2);
   const result = press();
-  assert.match(result, /^Done on .*\. ASTRA 2027 moves to Past Workshops on the website in about 2 minutes\. The ASTRA 2028 Sheet is in Drive > ASTRA Workshop > ASTRA Workshop 2028: https:\/\/docs\.google\.com\/spreadsheets\/d\//);
+  assert.match(result, /^Done on .*\. ASTRA 2027 moves to Past Workshops on the website in about 2 minutes, with 0 recordings and 0 photos\. The ASTRA 2028 Sheet is in Drive > ASTRA Workshop > ASTRA Workshop 2028: https:\/\/docs\.google\.com\/spreadsheets\/d\//);
   assert.equal(oldStart.get(box, 2), false, 'the box unticks');
 
   // Drive and the new Sheet
@@ -623,7 +654,7 @@ test('Archive this year asks first, then starts next year in Drive, the Sheet an
   assert.notEqual(g.props.SHEET_ID, oldId);
   assert.equal(g.props.PREVIOUS_SHEET_ID, oldId);
   assert.equal(g.props.FOLDER_ID, y2028.id);
-  assert.equal(g.book().getSheets().map((s) => s.getName()).join(','), 'Start here,Participants,Program,Registrations,Emails,Settings');
+  assert.deepEqual(g.book().getSheets().map((s) => s.getName()), ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Registrations', 'Emails', 'Settings', 'Names']);
   const next = g.tab('Settings');
   assert.equal(next.get(settingRow(next, 'Year'), 2), 2028);
   assert.equal(next.get(settingRow(next, 'Send alerts to'), 2), 'team@example.org', 'settings carry over');
@@ -683,4 +714,231 @@ test('Archive this year changes nothing when the website files are not as expect
     site: files('src/data/site.yaml').replace('bold: ASTRA 2027', 'bold: ASTRA 2028').replace('link: /2027/', 'link: /2028/').replace(/text: .*/, 'text: is in planning. Dates and venue to be announced.'),
   }, 2027, 2028);
   assert.deepEqual(Object.keys(done), []);
+});
+
+test('Publish event details puts the Website tab on the ASTRA pages', () => {
+  const g = ready();
+  const web = g.tab('Website');
+  const put = (label, value) => web.set(settingRow(web, label), 2, value);
+  g.props.GITHUB_TOKEN = 'good-token';
+  // Untouched, it says everything is still to be announced
+  assert.match(tick(g, 'Publish event details'), /^Published at .*\. The ASTRA 2027 pages show it in about 2 minutes\. Dates: To be announced\. Call for abstracts: not yet open\. Registration: not yet open\.$/);
+  let details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(details.stage, 'In planning');
+  assert.equal(details.dates, undefined);
+  assert.equal(details.abstracts.open, false);
+  assert.equal(details.abstracts.notice_detail, 'The opening date and the deadline will be posted on this page.');
+
+  put('First day', g.run('new Date(2027, 9, 7)'));
+  put('Last day', g.run('new Date(2027, 9, 8)'));
+  put('Venue', 'Duva Ballrooms');
+  put('City', 'Daytona Beach, FL');
+  put('Call for abstracts opens', g.run('new Date(2027, 2, 1)'));
+  put('Abstract deadline', 'June 30, 2027');
+  put('Abstract form', 'Open');
+  put('Abstract word limit', 300);
+  put('Student price', 25);
+  put('Industry price', '$150');
+  put('Checkout link', 'https://tickets.example.org/astra-2027');
+  put('Sponsorship packet', 'https://drive.google.com/file/d/abc/view');
+  assert.match(tick(g, 'Publish event details'), /Dates: October 7–8, 2027\. Call for abstracts: open\. Registration: not yet open\.$/);
+  assert.equal(g.github.commits.length, 2);
+  assert.equal(g.github.commits[1].message, 'Update the 2027 event details');
+  details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(details.dates, 'October 7–8, 2027');
+  assert.equal(details.start_date, '2027-10-07');
+  assert.equal(details.end_date, '2027-10-08');
+  assert.equal(details.short_dates, 'Oct 7–8');
+  assert.equal(details.venue, 'Duva Ballrooms');
+  assert.equal(details.location, 'Daytona Beach, FL');
+  assert.equal(details.summary, 'October 7–8, 2027 in Daytona Beach, FL.');
+  assert.equal(details.stage, 'Call for abstracts open');
+  assert.deepEqual(details.key_dates, [
+    { milestone: 'Call for abstracts opens', date: 'March 1, 2027' },
+    { milestone: 'Abstract deadline', date: 'June 30, 2027' },
+    { milestone: 'Registration opens', date: 'To be announced' },
+    { milestone: 'Workshop', date: 'October 7–8, 2027' },
+  ]);
+  assert.deepEqual(details.abstracts, {
+    open: true, status: 'Open', notice: 'The call for abstracts is open.', notice_detail: 'Send your abstract by June 30, 2027.', word_limit: '300',
+    dates: [{ label: 'Call opens', date: 'March 1, 2027' }, { label: 'Deadline', date: 'June 30, 2027' }, { label: 'Decisions', date: 'To be announced' }],
+  });
+  assert.deepEqual(details.registration.prices, { Student: '$25', Industry: '$150' });
+  assert.equal(details.registration.checkout_link, undefined, 'no checkout until registration opens');
+  assert.deepEqual(details.sponsorship, { packet: 'https://drive.google.com/file/d/abc/view' });
+
+  put('Registration status', 'Open');
+  assert.match(tick(g, 'Publish event details'), /Registration: open\.$/);
+  details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(details.stage, 'Registration open');
+  assert.equal(details.registration.checkout_link, 'https://tickets.example.org/astra-2027');
+  assert.equal(details.registration.notice_detail, 'Choose your pass, then select Register now below.');
+  put('Checkout link', '<div id="tt-widget"></div><script src="https://cdn.example/widget.js"></script>');
+  tick(g, 'Publish event details');
+  details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(details.registration.checkout_link, undefined);
+  assert.equal(details.registration.notice_detail, 'Choose your pass, then register through the checkout below.');
+  assert.match(details.registration.checkout_embed, /^<div id="tt-widget">/);
+
+  put('Abstract form', 'Closed');
+  tick(g, 'Publish event details');
+  details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(details.abstracts.open, false);
+  assert.equal(details.abstracts.notice, 'The call for abstracts is closed.');
+  assert.match(tick(g, 'Publish event details'), /^Checked at .*\. The website already shows these details\./);
+});
+
+test('names picked in "Add a speaker" move into Speakers', () => {
+  const g = withSpeakers();
+  const program = g.tab('Program');
+  const col = (header) => program.cells[0].indexOf(header) + 1;
+  assert.deepEqual(g.tab('Names').cells.slice(1).map((line) => line[0]), ['Ada María Lovelace-Byron', 'Grace Hopper', 'Mae Jemison']);
+  g.edit('Program', 3, 'Add a speaker', 'Mae Jemison');
+  assert.equal(program.get(3, col('Speakers')), 'Grace Hopper, Pat Unknown, Mae Jemison');
+  assert.equal(program.get(3, col('Add a speaker')), '');
+  g.edit('Program', 3, 'Add a speaker', 'grace hopper');
+  assert.equal(program.get(3, col('Speakers')), 'Grace Hopper, Pat Unknown, Mae Jemison', 'a name already there is not added twice');
+  // A pick the edit trigger missed is moved by the timer
+  program.set(7, col('Add a speaker'), 'Ada María Lovelace-Byron');
+  g.call('runChecks');
+  assert.equal(program.get(7, col('Speakers')), 'Ada María Lovelace-Byron');
+  assert.equal(program.get(7, col('Add a speaker')), '');
+});
+
+test('guests get a speaker card, with a photo from a Drive link', () => {
+  const g = withSpeakers();
+  const series = g.root.folders().find((f) => f.name === 'ASTRA Workshop');
+  const photo = series.createFile('Dean Smith.jpg', 'DEAN', 'image/jpeg');
+  const big = series.createFile('Moderator.heic', 'HEIC', 'image/heif');
+  big.size = 4 * 1024 * 1024;
+  const guests = g.tab('Guests');
+  guests.set(2, 1, 'Dean Ann Smith');
+  guests.set(2, 2, 'Embry-Riddle Aeronautical University');
+  guests.set(2, 3, 'Ann leads the college.');
+  guests.set(2, 4, 'https://drive.google.com/file/d/' + photo.id + '/view?usp=sharing');
+  guests.set(3, 1, 'Sam Rivers');
+  guests.set(3, 4, 'https://drive.google.com/file/d/fi999999xxxxxxxxxxxxxxxxxxxx/view');
+  g.edit('Guests', 4, 1, 'Lee Park');
+  g.edit('Guests', 4, 4, big.id);
+  assert.equal(guests.get(2, 5), 'OK');
+  assert.match(guests.get(3, 5), /^This photo link does not open/);
+  assert.equal(g.tab('Names').cells.slice(1).map((line) => line[0]).join(', '), 'Ada María Lovelace-Byron, Dean Ann Smith, Grace Hopper, Lee Park, Mae Jemison, Sam Rivers');
+
+  const program = g.tab('Program');
+  program.set(8, 1, 'Thursday, October 7');
+  program.set(8, 3, '8:30 AM');
+  program.set(8, 4, 'Session');
+  program.set(8, 5, 'Welcome');
+  g.edit('Program', 8, 'Add a speaker', 'Dean Ann Smith');
+  g.edit('Program', 3, 'Speakers', 'Grace Hopper, Lee Park, Sam Rivers');
+  const check = program.get(3, program.cells[0].indexOf('Check') + 1);
+  assert.equal(check, 'Grace Hopper chose not to show a photo or bio', 'guests are known names');
+
+  g.props.GITHUB_TOKEN = 'good-token';
+  assert.match(tick(g, 'Publish working program'), /: 5 sessions, 5 speakers\./);
+  const data = JSON.parse(g.github.text('src/data/program/2027.json'));
+  const dean = data.speakers.find((person) => person.name === 'Dean Ann Smith');
+  assert.deepEqual(dean, { id: 'dean-ann-smith', name: 'Dean Ann Smith', org: 'Embry-Riddle Aeronautical University', role: 'Guest', talk: 'Welcome', bio: 'Ann leads the college.', photo: 'dean-ann-smith.jpg' });
+  assert.equal(g.github.text('src/assets/speakers/2027/dean-ann-smith.jpg'), 'DEAN');
+  const lee = data.speakers.find((person) => person.name === 'Lee Park');
+  assert.equal(lee.photo, 'lee-park.jpg');
+  assert.equal(g.github.text('src/assets/speakers/2027/lee-park.jpg'), 'PREVIEW-Moderator.heic-800', 'a big photo comes through Drive\'s resized preview');
+  assert.equal(data.speakers.find((person) => person.name === 'Sam Rivers').photo, undefined);
+  const welcome = data.days[0].sessions.find((session) => session.title === 'Welcome');
+  assert.deepEqual(welcome.people, [{ name: 'Dean Ann Smith', org: 'Embry-Riddle Aeronautical University', speaker: 'dean-ann-smith' }]);
+  assert.match(program.get(3, program.cells[0].indexOf('Check') + 1), /the photo link for Sam Rivers does not open/);
+});
+
+test('In program shows where each accepted person is, and the portal shows their session once published', () => {
+  const g = withSpeakers();
+  const inProgram = (row) => g.people()[row - 2]['In program'];
+  assert.equal(inProgram(2), 'Thursday, October 7 · 9:00 AM');
+  assert.equal(inProgram(3), 'Friday, October 8 · 9:00 AM', 'posters are placed at the poster session');
+  assert.equal(inProgram(4), 'Thursday, October 7 · 10:00 AM');
+  // Someone accepted but not on the program yet
+  g.form(abstract({ name: 'Katherine Johnson', email: 'kj@example.org', title: 'Orbits by hand' }));
+  g.edit('Participants', 5, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  assert.equal(inProgram(5), 'Not yet');
+  assert.equal(inProgram(5 - 1 + 1), 'Not yet');
+  assert.equal(g.portal(tokenOf(g, 2)).program, null, 'nothing in the portal before the program is published');
+
+  g.props.GITHUB_TOKEN = 'good-token';
+  assert.match(tick(g, 'Publish working program'), / Not in the program yet: Katherine Johnson\.$/);
+  const ada = g.portal(tokenOf(g, 2));
+  assert.deepEqual(ada.program, { stage: 'working', url: 'https://astraworkshop.org/2027/program/', sessions: [{ day: 'Thursday, October 7', time: '9:00 AM', kind: 'Keynote', title: 'Autonomous rovers' }] });
+  assert.equal(g.portal(tokenOf(g, 3)).program.sessions[0].room, 'Hall B');
+  assert.equal(g.portal(tokenOf(g, 5)).program, null);
+
+  // A change in the Program tab reaches the portal only when published again
+  g.edit('Program', 2, 'Time', '9:30 AM');
+  assert.equal(inProgram(2), 'Thursday, October 7 · 9:30 AM');
+  assert.equal(g.portal(tokenOf(g, 2)).program.sessions[0].time, '9:00 AM');
+  tick(g, 'Publish final program');
+  assert.equal(g.portal(tokenOf(g, 2)).program.sessions[0].time, '9:30 AM');
+  assert.equal(g.portal(tokenOf(g, 2)).program.stage, 'final');
+
+  // An emptied program leaves the portal too
+  g.tab('Program').cells = g.tab('Program').cells.slice(0, 1);
+  tick(g, 'Publish working program');
+  assert.equal(g.portal(tokenOf(g, 2)).program, null);
+});
+
+test('recordings and photos go to the past workshop page, also from the archived Sheet', () => {
+  const g = ready();
+  seedWebsite(g);
+  g.props.GITHUB_TOKEN = 'good-token';
+  const rec = g.tab('Recordings');
+  rec.set(2, 1, 'Opening keynote');
+  rec.set(2, 2, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s');
+  rec.set(3, 1, 'Panel 1');
+  rec.set(3, 2, 'https://example.org/video');
+  g.edit('Recordings', 4, 2, 'https://youtu.be/abcdefghijk');
+  assert.equal(rec.get(2, 3), 'OK');
+  assert.match(rec.get(3, 3), /not a YouTube video link/);
+  assert.equal(rec.get(4, 3), 'OK');
+  const year = g.root.folders().find((f) => f.name === 'ASTRA Workshop').folders().find((f) => f.name === 'ASTRA Workshop 2027');
+  const picks = year.folders().find((f) => f.name === '05 Conference Photos').folders().find((f) => f.name === 'Website picks');
+  const b = picks.createFile('b-crowd.heic', 'HEIC', 'image/heif');
+  b.size = 6 * 1024 * 1024;
+  const a = picks.createFile('a-stage.jpg', 'STAGE', 'image/jpeg');
+  a.description = 'The opening keynote';
+  picks.createFile('notes.pdf', 'PDF', 'application/pdf');
+
+  assert.match(tick(g, 'Publish recordings and photos'), /^Published at .*: 2 recordings and 2 photos\. They show on the ASTRA 2027 past workshop page once this year is archived/);
+  assert.equal(g.github.commits[0].message, 'Update the 2027 recordings and photos');
+  assert.deepEqual(JSON.parse(g.github.text('src/data/archive/2027.json')), {
+    year: 2027,
+    recordings: [{ title: 'Opening keynote', youtube: 'dQw4w9WgXcQ' }, { title: '', youtube: 'abcdefghijk' }],
+    photos: [{ file: 'photo-01.jpg', alt: 'The opening keynote' }, { file: 'photo-02.jpg', alt: 'Photo 2 from ASTRA 2027' }],
+  });
+  assert.equal(g.github.text('src/assets/photos/2027/photo-01.jpg'), 'STAGE');
+  assert.equal(g.github.text('src/assets/photos/2027/photo-02.jpg'), 'PREVIEW-b-crowd.heic-1600');
+  assert.match(tick(g, 'Publish recordings and photos'), /^Checked at .*\. The website already has these/);
+
+  // Archive: the year moves on, and the old Sheet can still publish late recordings
+  const oldStart = g.tab('Start here');
+  const box = startRow(g, 'Archive this year');
+  g.edit('Start here', box, 2, true);
+  g.edit('Start here', box, 2, true);
+  assert.match(oldStart.get(box, 4), /with 2 recordings and 2 photos\./);
+  assert.equal(g.github.commits.length, 2, 'nothing new for the archive commit to add about media');
+  rec.set(5, 1, 'Closing panel');
+  rec.set(5, 2, 'https://www.youtube.com/embed/zzzzzzzzzzz');
+  picks.files().find((file) => file.name === 'a-stage.jpg').setTrashed(true);
+  const media = oldStart.cells.findIndex((line) => line[0] === 'Publish recordings and photos') + 1;
+  const working = oldStart.cells.findIndex((line) => line[0] === 'Publish working program') + 1;
+  oldStart.set(media, 2, true);
+  oldStart.set(working, 2, true);
+  g.call('runChecks');
+  assert.match(oldStart.get(media, 4), /^Published at .*: 3 recordings and 1 photo\./);
+  assert.equal(oldStart.get(media, 2), false);
+  assert.equal(oldStart.get(working, 4), 'This Sheet is archived, so this box does nothing here. Use the ASTRA 2028 Sheet.');
+  assert.equal(oldStart.get(working, 2), false);
+  const after = JSON.parse(g.github.text('src/data/archive/2027.json'));
+  assert.equal(after.recordings.length, 3);
+  assert.deepEqual(after.photos, [{ file: 'photo-01.jpg', alt: 'Photo 1 from ASTRA 2027' }]);
+  assert.equal(g.github.text('src/assets/photos/2027/photo-02.jpg'), null, 'removed photos leave the website');
+  assert.equal(g.github.text('src/data/archive/2028.json'), null);
 });

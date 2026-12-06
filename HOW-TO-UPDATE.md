@@ -4,6 +4,19 @@ Almost everything on the site comes from a few text files. You don't need to
 touch any page code to change dates, open registration, add photos or start a
 new year.
 
+**Most yearly changes are made in the year's Google Sheet, not here.** Its
+Start here tab has boxes that put things on the site for you:
+
+| In the Sheet | On the site |
+| --- | --- |
+| Website tab, then **Publish event details** | Dates, venue, key dates, prices, Register button, call for abstracts open or closed (sections 4 to 6) |
+| Program tab, then **Publish working program** or **Publish final program** | The Program page |
+| Recordings tab and the Website picks photo folder, then **Publish recordings and photos** | Photos and recordings on the past workshop page (section 9) |
+| **Archive this year** | Moves the year to Past Workshops and starts the next one (section 10) |
+
+The rest of this guide covers what the Sheet does not, and how to do it all by
+hand if needed. Anything left empty in the Sheet keeps what the .yaml file says.
+
 | File | What it holds |
 | --- | --- |
 | `src/data/site.yaml` | Things that stay the same every year: announcement bar, organizers and emails, hosting labs, topic areas, LinkedIn and YouTube links, forms |
@@ -81,8 +94,15 @@ Examples:
 
 ## 4. Add ASTRA 2027 dates and venue
 
-In `src/data/editions/2027.yaml`, replace "To be announced" as details are
-confirmed:
+**In the Sheet:** fill in **First day**, **Last day**, **Venue**, **City** and
+the key dates on the **Website** tab, then tick **Publish event details**.
+The home page, the ASTRA 2027 pages and the announcement bar update in about
+two minutes. (The announcement bar follows the Sheet only while `site.yaml`
+still says "is in planning. Dates and venue to be announced." Once you write
+your own wording there, yours is shown.)
+
+**By hand:** in `src/data/editions/2027.yaml`, replace "To be announced" as
+details are confirmed:
 
 ```yaml
 stage: Confirmed
@@ -112,7 +132,12 @@ Connect the forms to Google first (section 11), so each abstract lands in
 that year's Sheet and its author gets a confirmation email. Without it, each
 submission opens the author's email app and is sent to the organizers by email.
 
-Then in `src/data/editions/2027.yaml`:
+**In the Sheet:** on the **Website** tab set **Abstract form** to **Open**
+(and the deadline and word limit), then tick **Publish event details**. Set it
+to **Closed** after the deadline and publish again: the form is replaced by a
+short "Submissions have closed" message.
+
+**By hand:** in `src/data/editions/2027.yaml`:
 
 ```yaml
 abstracts:
@@ -148,7 +173,15 @@ Also consider pointing the announcement bar to `/2027/call-for-abstracts/`.
 
 ## 6. Open registration
 
-In `src/data/editions/2027.yaml`:
+**In the Sheet:** on the **Website** tab fill in the three prices, set
+**Registration status** to **Open** and paste the ticket page address into
+**Checkout link**, then tick **Publish event details**. The Registration page
+shows a **Register now** button that goes to the ticket page, and the
+announcement bar points to it. If the ticket site gives you embed code
+instead, paste that into **Checkout link** and the checkout appears on the
+page itself. Set **Closed** to take the button away.
+
+**By hand:** in `src/data/editions/2027.yaml`:
 
 1. Add the prices:
    ```yaml
@@ -221,7 +254,16 @@ All in `src/data/site.yaml`.
 
 ## 9. Photos, headshots, recordings and sponsor logos
 
-**Event photos** (Home page, "Most Recent Workshop"):
+**Event photos and recordings from the Sheet** (the easy way, from 2027 on):
+put the YouTube links in the Sheet's **Recordings** tab and the best photos
+(up to 40) in the Drive folder `05 Conference Photos/Website picks`, then tick
+**Publish recordings and photos**. The past workshop page gets a **Photos**
+tab and the recordings, and the Home page shows the first three photos. Name
+the photos `01 ...`, `02 ...` to set their order, and give each a Drive
+description (right-click > File information > Details) to describe it for
+screen readers. **Archive this year** does this too.
+
+**Event photos by hand** (Home page, "Most Recent Workshop"):
 
 1. Upload the images to `public/images/2026/`. Use JPG or WebP, around 1600
    pixels wide, with simple file names (`opening-remarks.jpg`, no spaces).
@@ -312,7 +354,8 @@ template.
 **Then add the archive parts by hand.** In `2027.yaml`, the easiest way is
 to copy these sections from `2026.yaml` and edit them: `theme_line`,
 `location`, `hosted_by`, `stats`, `card_title`, `card_text`, `recap`, `news`,
-`photos`, `recordings_note`, `recordings` and `sponsors`. If the 2027 program
+`recordings_note` and `sponsors`. Photos and recordings come from the Sheet
+(section 9), so skip `photos` and `recordings`. If the 2027 program
 was published from the Sheet, the archive already shows it with the speakers'
 photos and the posters, so skip `program`, `speakers` and `panels`;
 otherwise copy those too (`program` with `timezone` and `days`, and `panels`

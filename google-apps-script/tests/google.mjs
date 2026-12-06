@@ -72,6 +72,9 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     isTrashed() { return this.trashed; }
     getParents() { return iterator([this.parent]); }
     setContent(text) { this.content = text; return this; }
+    getMimeType() { return this.mime; }
+    getSize() { return this.size !== undefined ? this.size : Buffer.byteLength(this.content); }
+    getDescription() { return this.description || ''; }
     getThumbnail() { return { getContentType: () => 'image/png', getBytes: () => [1, 2, 3] }; }
     getBlob() { return { getBytes: () => Array.from(Buffer.from(this.content)) }; }
   }
@@ -138,8 +141,16 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     }
     insertColumnsBefore(col, n) {
       this.cells.forEach((line) => { while (line.length < col - 1) line.push(''); line.splice(col - 1, 0, ...new Array(n).fill('')); });
+      const shift = (map) => Object.fromEntries(Object.entries(map).map(([key, v]) => {
+        const [r, c] = key.split(',').map(Number);
+        return [r + ',' + (c >= col ? c + n : c), v];
+      }));
+      this.checkboxes = shift(this.checkboxes);
+      this.links = shift(this.links);
+      this.notes = shift(this.notes);
       return this;
     }
+    insertColumnAfter(col) { return this.insertColumnsBefore(col + 1, 1); }
   }
   class Range {
     constructor(sheet, r, c, nr, nc) { Object.assign(this, { sheet, r, c, nr, nc }); }
@@ -234,12 +245,28 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     fail: '',
   };
   const sessions = {};
-  const response = (code, headers, text) => ({
+  const response = (code, headers, text, bytes) => ({
     getResponseCode: () => code,
     getAllHeaders: () => headers,
     getHeaders: () => headers,
     getContentText: () => text,
+    getContent: () => Array.from(bytes || Buffer.from(text)),
   });
+  // Drive's resized previews: the bytes say which file and size were asked for
+  const previews = { calls: [] };
+  const driveFetch = (url, options) => {
+    if (options.headers.Authorization !== 'Bearer token-123') return response(401, {}, 'no auth');
+    let m;
+    if ((m = /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/(\w+)\?fields=thumbnailLink$/.exec(url))) {
+      if (!ids[m[1]]) return response(404, {}, '{}');
+      return response(200, {}, JSON.stringify({ thumbnailLink: 'https://lh3.example/drive-storage/' + m[1] + '=s220' }));
+    }
+    if ((m = /^https:\/\/lh3\.example\/drive-storage\/(\w+)=s(\d+)$/.exec(url))) {
+      previews.calls.push(m[1] + '@' + m[2]);
+      return response(200, {}, '', Buffer.from('PREVIEW-' + ids[m[1]].name + '-' + m[2]));
+    }
+    return response(404, {}, 'unknown');
+  };
   // A small GitHub: one branch, its files, and the commits made through the API
   const gitSha = (buf) => crypto.createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + buf.length + '\0'), buf])).digest('hex');
   const github = { token: 'good-token', files: { 'README.md': Buffer.from('# ASTRA') }, commits: [], blobs: {}, trees: {}, head: 'c0', calls: [] };
@@ -299,6 +326,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const UrlFetchApp = {
     fetch: (url, options) => {
       if (url.startsWith('https://api.github.com/')) return githubFetch(url, options);
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files/') || url.startsWith('https://lh3.example/')) return driveFetch(url, options);
       if (url.startsWith('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable')) {
         if (!String(options.headers.Authorization).startsWith('Bearer ')) return response(401, {}, 'no auth');
         const meta = JSON.parse(options.payload);
@@ -401,7 +429,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const tab = (name) => book().getSheetByName(name);
 
   return {
-    clock, mail, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github,
+    clock, mail, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews,
     Folder, File,
     call: (name, ...args) => context[name](...args),
     advance: (minutes) => { clock.now += minutes * 60000; },

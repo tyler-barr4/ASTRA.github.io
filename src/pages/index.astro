@@ -11,6 +11,7 @@
 import Page from '../layouts/Page.astro';
 import Plate from '../components/Plate.astro';
 import Icon from '../components/Icon.astro';
+import { Image } from 'astro:assets';
 import SponsorMark from '../components/SponsorMark.astro';
 import { site, upcoming, latestPast, hostNames, link, siteLabel } from '../lib/data.js';
 
@@ -177,9 +178,11 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
             ))}
           </div>
           <figure class="stack" style="gap: 10px;">
-            <div class="mosaic">
+            <div class:list={["mosaic", { "has-photos": latestPast.photos.length > 0 }]}>
               {latestPast.photos.length > 0
-                ? latestPast.photos.slice(0, 3).map((photo) => <img src={link(photo.file)} alt={photo.alt} loading="lazy" />)
+                ? latestPast.photos.slice(0, 3).map((photo, index) => photo.src
+                    ? <Image src={photo.src} alt={photo.alt} widths={index === 0 ? [480, 960] : [320, 640]} sizes={index === 0 ? '(min-width: 1024px) 30vw, 55vw' : '(min-width: 1024px) 22vw, 45vw'} loading="lazy" />
+                    : <img src={link(photo.file)} alt={photo.alt} loading="lazy" />)
                 : [1, 2, 3].map(() => <div class="slot">{latestPast.name} photo</div>)}
             </div>
             {latestPast.photos.length === 0 && <figcaption class="small muted">Event photos will be added here when they are ready.</figcaption>}

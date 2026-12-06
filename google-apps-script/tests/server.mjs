@@ -44,6 +44,20 @@ const server = http.createServer((req, res) => {
     return reply(200, { ok: true });
   }
   if (url.pathname === '/mail') return reply(200, g.mail.map((m) => ({ to: m.to, subject: m.subject })));
+  if (url.pathname === '/publish-program') {
+    // Puts the talk and the panelist on the Program tab (the keynote moderates the panel)
+    // and ticks "Publish working program" or, with ?stage=final, "Publish final program"
+    const program = g.tab('Program');
+    const put = (row, values) => Object.entries(values).forEach(([header, value]) => program.set(row, program.cells[0].indexOf(header) + 1, value));
+    put(2, { Day: 'Thursday, October 7', Time: '9:00 AM', Kind: 'Talk', Speakers: 'Ada Lovelace', Room: 'Ballroom A' });
+    put(3, { Day: 'Thursday, October 7', Time: '10:30 AM', Kind: 'Panel', Title: 'Panel 1: Robots in orbit', Speakers: 'Grace Hopper', Moderator: 'Katherine Johnson' });
+    g.props.GITHUB_TOKEN = 'good-token';
+    const label = url.searchParams.get('stage') === 'final' ? 'Publish final program' : 'Publish working program';
+    const start = g.tab('Start here');
+    const row = start.cells.findIndex((line) => line[0] === label) + 1;
+    g.edit('Start here', row, 2, true);
+    return reply(200, { ok: true, result: start.get(row, 4) });
+  }
   if (url.pathname !== '/exec') return reply(404, { ok: false });
   if (req.method === 'OPTIONS') return reply(405, 'Google does not answer preflight requests', 'text/plain');
   if (req.method === 'GET') {

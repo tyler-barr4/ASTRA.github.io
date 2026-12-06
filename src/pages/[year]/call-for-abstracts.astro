@@ -3,18 +3,20 @@
    NEXT WORKSHOP · CALL FOR ABSTRACTS   (address: /2027/call-for-abstracts/)
    1. Title + status notice     "abstracts" in the data file
    2. Formats, what to submit, key dates, topic areas
-   3. Submission form           a preview while "open: false", sends once "open: true"
+   3. Submission form           a preview while "open: false", sends once "open: true",
+                                and a short closed message once the Sheet says "Closed"
    ============================================================================= */
 import Page from '../../layouts/Page.astro';
 import SiteForm from '../../components/SiteForm.astro';
 import FieldError from '../../components/FieldError.astro';
-import { site, upcoming } from '../../lib/data.js';
+import { site, upcoming, link } from '../../lib/data.js';
 
 export function getStaticPaths() {
   return [{ params: { year: String(upcoming.year) } }];
 }
 const call = upcoming.abstracts;
 const topics = call.topics.length > 0 ? call.topics : site.topics;
+const closed = !call.open && call.status === 'Closed';
 ---
 <Page title={`Call for Abstracts · ${upcoming.name}`} description={`Call for abstracts for ${upcoming.name}: present your work as a talk or a poster.`} current="abstracts" edition="abstracts">
   <section class="section">
@@ -81,7 +83,19 @@ const topics = call.topics.length > 0 ? call.topics : site.topics;
     </div>
   </section>
 
-  <!-- 3. Submission form -->
+  <!-- 3. Submission form (or the closed message) -->
+  {closed ? (
+  <section class="section band-mist" aria-labelledby="form-title">
+    <div class="container container-narrow">
+      <div class="section-head">
+        <p class="label">Submissions</p>
+        <h2 class="statement" id="form-title">Submissions have closed.</h2>
+        <p class="body">Thank you to everyone who sent an abstract to {upcoming.name}. If you submitted one, the personal link in your confirmation email shows where it stands, and the organizers will email you about the decision.</p>
+        <p class="body">Questions? Use the <a class="text-link" href={link('contact/')}>contact page</a>.</p>
+      </div>
+    </div>
+  </section>
+  ) : (
   <section class="section band-mist" aria-labelledby="form-title">
     <div class="container container-narrow">
       <div class="section-head">
@@ -192,4 +206,5 @@ const topics = call.topics.length > 0 ? call.topics : site.topics;
       </SiteForm>
     </div>
   </section>
+  )}
 </Page>

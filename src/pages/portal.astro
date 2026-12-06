@@ -61,6 +61,17 @@ const steps = [
           <p class="body">We have everything we need from you. Thank you! You can still come back to this page to replace a file or update your bio.</p>
         </div>
 
+        <!-- Where they are in the program, once a program has been published -->
+        <section class="portal-slot" aria-labelledby="slot-title" data-slot hidden>
+          <div class="portal-slot-head">
+            <h2 class="h3" id="slot-title">Your Place in the Program</h2>
+            <span class="status" data-slot-stage></span>
+          </div>
+          <ul class="portal-slot-list" role="list" data-slot-list></ul>
+          <p class="small muted" data-slot-note></p>
+          <a class="arrow-link" href="/" data-slot-link>See the Full Program <Icon name="arrow" /></a>
+        </section>
+
         <ol class="portal-steps">
           {steps.map((step) => (
             <li class="portal-step" data-step={step.key} hidden>
