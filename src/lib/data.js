@@ -119,6 +119,7 @@ export const site = {
     initials: initials(person.name),
   })),
   formsEndpoint: text(rawSite.forms?.endpoint),
+  analyticsToken: text(rawSite.analytics?.cloudflare_token),
 };
 
 // Organizers with an email address are the site's contacts.

@@ -67,5 +67,9 @@ const shareImage = new URL(link('social-card.png'), Astro.site).href;
       </main>
       <Footer />
     </div>
+    <!-- Visitor statistics: Cloudflare Web Analytics (no cookies). Token in site.yaml. -->
+    {site.analyticsToken && (
+      <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: site.analyticsToken })}></script>
+    )}
   </body>
 </html>

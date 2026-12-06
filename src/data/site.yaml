@@ -313,3 +313,11 @@ organizers:
 # -----------------------------------------------------------------------------
 forms:
   endpoint: ""
+
+# -----------------------------------------------------------------------------
+#  Visitor statistics (Cloudflare Web Analytics, no cookies)
+#  The token comes from Cloudflare > Analytics > Web analytics > Manage site.
+#  Leave it empty ("") to turn visitor statistics off.
+# -----------------------------------------------------------------------------
+analytics:
+  cloudflare_token: "83fc28a8a8254b89849b36a865ae3d0d"
