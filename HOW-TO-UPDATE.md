@@ -210,6 +210,12 @@ questions are in `src/pages/[year]/registration.astro` if they need new wording.
 
 ## 7. Sponsorship packet
 
+The sponsorship levels and add-ons, with prices, come from the **Sponsor
+options** tab of the year's Google Sheet: fill it in and tick **Publish event
+details**. The Sponsorship page then lists them and its form lets sponsors pick
+what they want (see "Sponsors" in `google-apps-script/README.md`). A packet
+link can go in the Sheet's Website tab too, or here:
+
 1. Upload the PDF to `public/files/` (create the folder by typing
    `public/files/` before the file name when you upload).
 2. In `src/data/editions/2027.yaml`:

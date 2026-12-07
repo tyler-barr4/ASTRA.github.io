@@ -2,9 +2,12 @@
 /* =============================================================================
    SPONSORSHIP
    1. Page header
-   2. Sponsor the next workshop: status + inquiry form
+   2. Sponsorship options: levels and add-ons, once the Sheet's Sponsor options
+      tab is published ("Publish event details"); not shown before that
+   3. Sponsor the next workshop: status + request form (the levels and add-ons
+      to pick appear in the form once there are options)
       (status and headline: "sponsorship" in the next workshop's data file)
-   3. Past sponsors (archive colors): one group per past workshop
+   4. Past sponsors (archive colors): one group per past workshop
    ============================================================================= */
 import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
@@ -16,6 +19,9 @@ import SponsorTiers from '../components/SponsorTiers.astro';
 import { upcoming, pastEditions, contacts, link, photoOf } from '../lib/data.js';
 
 const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 0);
+const offer = upcoming.sponsorship;
+// "What it includes" may hold one item per line (Alt+Enter in the Sheet)
+const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 ---
 <Page title="Sponsorship" description="Sponsor the ASTRA Workshop, and see the organizations that supported past workshops." current="sponsors">
   <!-- 1. Page header -->
@@ -26,16 +32,63 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
     dots={[{ x: 470, y: 180, color: '#F7A823' }, { x: 108, y: 74, color: '#0A1B45' }]}
   />
 
-  <!-- 2. Sponsor the next workshop -->
-  <section class="section" aria-labelledby="next-title">
+  <!-- 2. Sponsorship options (from the Sheet) -->
+  {offer.ready && (
+    <section class="section" aria-labelledby="options-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="label">{upcoming.name} Sponsorship</p>
+          <h2 class="statement" id="options-title">{offer.headline}</h2>
+          <p class="body">{offer.levels.length > 0 ? `Pick a level${offer.addons.length > 0 ? ' and any add-ons' : ''}` : 'Pick what you would like to sponsor'}, then send the form below. The organizers will follow up with the next steps.</p>
+        </div>
+        {offer.levels.length > 0 && (
+          <ul class="packages">
+            {offer.levels.map((level) => (
+              <li class="package">
+                <h3 class="h3">{level.name}</h3>
+                {level.price && <p class="package-price">{level.price}</p>}
+                {level.includes && (lines(level.includes).length > 1
+                  ? <ul class="bullets">{lines(level.includes).map((line) => <li>{line}</li>)}</ul>
+                  : <p class="package-text">{level.includes}</p>)}
+              </li>
+            ))}
+          </ul>
+        )}
+        {offer.addons.length > 0 && (
+          <div class="addons">
+            <h3 class="h3">Add-ons</h3>
+            <ul class="addon-list">
+              {offer.addons.map((addon) => (
+                <li>
+                  <span class="addon-text"><strong>{addon.name}</strong>{addon.includes && <span>{addon.includes}</span>}</span>
+                  {addon.price && <span class="addon-price">{addon.price}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div class="cluster package-actions">
+          <a class="btn btn-primary" href="#request-title">Request Sponsorship <Icon name="arrow" class="arr" /></a>
+          {offer.packet && <a class="btn btn-outline" href={link(offer.packet)}>Sponsorship Packet <Icon name="arrow" class="arr" /></a>}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- 3. Sponsor the next workshop -->
+  <section class:list={['section', offer.ready && 'band-mist']} aria-labelledby="next-title">
     <div class="container split">
       <div class="stack-lg">
         <p class="label">{upcoming.name}</p>
-        <h2 class="statement" id="next-title">{upcoming.sponsorship.headline}</h2>
-        <span class="status">{upcoming.sponsorship.status}</span>
-        <p class="body">Tell us you are interested and we will send the details as soon as they are ready. You can also write to the organizers directly.</p>
-        {upcoming.sponsorship.packet && (
-          <a class="btn btn-outline" href={link(upcoming.sponsorship.packet)} style="align-self: flex-start;">Sponsorship Packet <Icon name="arrow" class="arr" /></a>
+        <h2 class="statement" id="next-title">{offer.ready ? 'Send your sponsorship request.' : offer.headline}</h2>
+        <span class="status">{offer.status}</span>
+        {offer.ready ? (
+          <p class="body">Choose what you would like to sponsor. You will get an email confirming your choices, and the organizers will be in touch. You can also write to them directly.</p>
+        ) : (
+          <p class="body">Tell us you are interested and we will send the details as soon as they are ready. You can also write to the organizers directly.</p>
+        )}
+        {offer.packet && !offer.ready && (
+          <a class="btn btn-outline" href={link(offer.packet)} style="align-self: flex-start;">Sponsorship Packet <Icon name="arrow" class="arr" /></a>
         )}
         <ul class="people" style="grid-template-columns: 1fr;">
           {contacts.map((person) => {
@@ -53,12 +106,36 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
       <div>
         <SiteForm
           name="Sponsorship"
-          title="Sponsorship Inquiry"
-          submit="Send Inquiry"
-          subject={`Sponsorship inquiry for ${upcoming.name}`}
-          sentTitle="Thank you. Your inquiry was sent."
-          sentText="The organizers will be in touch with the sponsorship details."
+          title={offer.ready ? 'Sponsorship Request' : 'Sponsorship Inquiry'}
+          titleId="request-title"
+          submit={offer.ready ? 'Send Request' : 'Send Inquiry'}
+          subject={`Sponsorship ${offer.ready ? 'request' : 'inquiry'} for ${upcoming.name}`}
+          sentTitle={`Thank you. Your ${offer.ready ? 'request' : 'inquiry'} was sent.`}
+          sentText={offer.ready ? 'A confirmation email with your choices is on its way. The organizers will be in touch with the next steps.' : 'The organizers will be in touch with the sponsorship details.'}
         >
+          {offer.levels.length > 0 && (
+            <fieldset class="field">
+              <legend>Sponsorship level <span class="req" aria-hidden="true">*</span></legend>
+              <div class="choices">
+                {offer.levels.map((level) => (
+                  <label class="choice"><input type="radio" name="level" value={level.name} required data-error="sp-level-error" /><span class="choice-text"><span>{level.name}</span>{level.price && <span class="choice-note">{level.price}</span>}</span></label>
+                ))}
+                <label class="choice"><input type="radio" name="level" value="Not sure yet" required data-error="sp-level-error" /><span class="choice-text"><span>Not sure yet</span><span class="choice-note">We can talk it through</span></span></label>
+              </div>
+              <FieldError id="sp-level-error">Choose a level, or Not sure yet.</FieldError>
+            </fieldset>
+          )}
+          {offer.addons.length > 0 && (
+            <fieldset class="field" aria-describedby="sp-addons-hint">
+              <legend>Add-ons</legend>
+              <span class="hint" id="sp-addons-hint">Optional. Tick any you would like.</span>
+              <div class="choices">
+                {offer.addons.map((addon) => (
+                  <label class="choice"><input type="checkbox" name="addons" value={addon.name} /><span class="choice-text"><span>{addon.name}</span>{addon.price && <span class="choice-note">{addon.price}</span>}</span></label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div class="field">
             <label for="sp-org">Organization <span class="req" aria-hidden="true">*</span></label>
             <input class="input" id="sp-org" name="organization" type="text" autocomplete="organization" required aria-invalid="false" data-error="sp-org-error" />
@@ -76,6 +153,18 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
               <FieldError id="sp-email-error">Enter a valid email address, like name@company.com.</FieldError>
             </div>
           </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="sp-phone">Phone</label>
+              <span class="hint" id="sp-phone-hint">Optional.</span>
+              <input class="input" id="sp-phone" name="phone" type="tel" autocomplete="tel" aria-describedby="sp-phone-hint" data-hint="sp-phone-hint" />
+            </div>
+            <div class="field">
+              <label for="sp-url">Organization website</label>
+              <span class="hint" id="sp-url-hint">Optional. Like acmespace.com</span>
+              <input class="input" id="sp-url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" aria-describedby="sp-url-hint" data-hint="sp-url-hint" />
+            </div>
+          </div>
           <div class="field">
             <label for="sp-note">Message</label>
             <span class="hint" id="sp-note-hint">Optional. Anything you would like us to know.</span>
@@ -86,7 +175,7 @@ const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 
     </div>
   </section>
 
-  <!-- 3. Past sponsors: everything in this band is about PAST workshops -->
+  <!-- 4. Past sponsors: everything in this band is about PAST workshops -->
   {withSponsors.map((edition) => (
     <section class="theme-archive section" aria-labelledby={`past-${edition.year}-title`}>
       <div class="container">

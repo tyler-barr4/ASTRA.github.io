@@ -134,6 +134,9 @@ function setUp(form) {
         const picked = form.querySelector(`input[name="${el.name}"]:checked`);
         value = picked ? picked.value : '';
       }
+      if (el.type === 'checkbox') {
+        value = [...form.querySelectorAll(`input[name="${el.name}"]:checked`)].map((box) => box.value).join(', ');
+      }
       if (!String(value).trim()) return;
       const label = fieldName(el);
       lines.push(String(value).includes('\n') ? `${label}:\n${value}` : `${label}: ${value}`);

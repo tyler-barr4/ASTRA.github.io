@@ -232,6 +232,15 @@ function readEdition(path, source) {
   const abstracts = raw.abstracts ?? {};
   const registration = raw.registration ?? {};
   const published = publishedProgram(year);
+  // What sponsors can pick: the Sheet's Sponsor options tab ("Publish event details")
+  const sponsorOptions = list(sheet.sponsorship?.options)
+    .map((option) => ({
+      kind: text(option.kind) === 'addon' ? 'addon' : 'level',
+      name: text(option.name),
+      price: text(option.price),
+      includes: text(option.includes),
+    }))
+    .filter((option) => option.name);
   const sheetPhotos = list(media.photos)
     .map((photo) => ({ src: eventPhotos[`../assets/photos/${year}/${text(photo.file)}`], file: '', alt: text(photo.alt) }))
     .filter((photo) => photo.src);
@@ -347,9 +356,12 @@ function readEdition(path, source) {
     sponsors: sponsorGroups(raw.sponsors),
 
     sponsorship: {
-      status: text(raw.sponsorship?.status) || 'Packages in preparation',
-      headline: text(raw.sponsorship?.headline),
+      ready: sponsorOptions.length > 0,
+      status: sponsorOptions.length > 0 ? 'Packages available' : text(raw.sponsorship?.status) || 'Packages in preparation',
+      headline: sponsorOptions.length > 0 ? `Choose how your organization supports ASTRA ${year}.` : text(raw.sponsorship?.headline),
       packet: pick(sheet.sponsorship?.packet, raw.sponsorship?.packet),
+      levels: sponsorOptions.filter((option) => option.kind === 'level'),
+      addons: sponsorOptions.filter((option) => option.kind === 'addon'),
     },
 
     // Page addresses for this year

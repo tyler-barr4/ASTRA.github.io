@@ -229,6 +229,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     openById: (id) => { if (!books[id]) throw new Error('No sheet ' + id); return books[id]; },
     flush: () => {},
     newRichTextValue: () => builder((s) => ({ text: s.setText, url: s.setLinkUrl })),
+    newTextStyle: () => builder((s) => s),
     newDataValidation: () => builder((s) => s),
     newConditionalFormatRule: () => builder((s) => s),
     WrapStrategy: { CLIP: 'CLIP', WRAP: 'WRAP' },
@@ -434,6 +435,8 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const run = (expression) => vm.runInContext(expression, context);
   const book = () => books[props.SHEET_ID];
   const tab = (name) => book().getSheetByName(name);
+  // A tab's column names: the first line of each header (the gray example is on the second)
+  const heads = (sheet) => (sheet.cells[0] || []).map((value) => String(value ?? '').split('\n')[0]);
 
   return {
     clock, mail, resend, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews,
@@ -441,11 +444,12 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     call: (name, ...args) => context[name](...args),
     advance: (minutes) => { clock.now += minutes * 60000; },
     get: (expression) => run(expression),
-    // The Participants tab as objects keyed by header
-    people() {
-      const sheet = tab('Participants');
+    heads,
+    // The Participants tab (or another tab) as objects keyed by header
+    people(name = 'Participants') {
+      const sheet = tab(name);
       const values = sheet.getDataRange().getValues();
-      const headers = values[0];
+      const headers = heads(sheet);
       return values.slice(1).map((line, i) => {
         const row = { _row: i + 2 };
         headers.forEach((h, j) => { row[h] = line[j]; });
@@ -454,13 +458,13 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     },
     cellOf(rowNumber, header) {
       const sheet = tab('Participants');
-      const col = sheet.cells[0].indexOf(header) + 1;
+      const col = heads(sheet).indexOf(header) + 1;
       return { sheet, col, row: rowNumber, link: sheet.links[rowNumber + ',' + col], checkbox: !!sheet.checkboxes[rowNumber + ',' + col] };
     },
     // An edit of the Sheet by an organizer, followed by the edit trigger
     edit(sheetName, rowNumber, header, value) {
       const sheet = tab(sheetName);
-      const col = typeof header === 'number' ? header : sheet.cells[0].indexOf(header) + 1;
+      const col = typeof header === 'number' ? header : heads(sheet).indexOf(header) + 1;
       if (col < 1) throw new Error('No column ' + header);
       sheet.set(rowNumber, col, value);
       context.onSheetEdit({ range: sheet.getRange(rowNumber, col), source: book(), value: String(value) });
@@ -469,8 +473,12 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
       const out = context.doPost({ parameter: {}, postData: { contents: JSON.stringify(body) } });
       return JSON.parse(out.getContent());
     },
+    // A website form. A list value is a group of checkboxes (the name is sent once per box).
     form(params) {
-      const out = context.doPost({ parameter: params, postData: { contents: '' } });
+      const entries = Object.entries(params);
+      const parameter = Object.fromEntries(entries.map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
+      const parameters = Object.fromEntries(entries.map(([key, value]) => [key, [].concat(value)]));
+      const out = context.doPost({ parameter, parameters, postData: { contents: '' } });
       return JSON.parse(out.getContent());
     },
     portal(token) {

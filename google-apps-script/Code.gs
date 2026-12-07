@@ -12,7 +12,9 @@
  *   · A pasted registration export marks people as Registered. Once someone
  *     has everything in, their Status turns Complete and they get an
  *     "All set" email.
- *   · Contact and sponsorship messages from the website land in their own tabs.
+ *   · Contact messages from the website land in their own tab. Sponsorship
+ *     requests land in the Sponsors tab with the level and add-ons picked from
+ *     the Sponsor options tab, and the sponsor gets a "we received it" email.
  *
  * Setup and updating: google-apps-script/README.md in the website repository.
  */
@@ -40,6 +42,8 @@ const TAB = {
   website: 'Website',
   recordings: 'Recordings',
   names: 'Names',
+  sponsorOptions: 'Sponsor options',
+  sponsors: 'Sponsors',
 };
 
 // Where the program and "Archive this year" change the website. The key is a GitHub token saved by an
@@ -92,37 +96,90 @@ const MIME = {
   odp: 'application/vnd.oasis.opendocument.presentation',
 };
 
-// Participants columns: [key, header, group, width, note]
+// Under a header, in gray: an example of what to type ("e.g. Jane Smith"), or "automatic" (AUTO)
+// for a column the script fills in. Headers are matched by their first line.
+const AUTO = '\u0000auto';
+
+function headerText_(header, example) {
+  if (!example) return header;
+  return header + '\n' + (example === AUTO ? 'automatic' : 'e.g. ' + example);
+}
+
+function headerName_(value) {
+  return String(value == null ? '' : value).split('\n')[0].trim();
+}
+
+// A bold header with its gray example line below
+function setHeader_(range, header, example) {
+  const text = headerText_(header, example);
+  if (text === header) {
+    range.setValue(header);
+    return;
+  }
+  const bold = SpreadsheetApp.newTextStyle().setBold(true).setItalic(false).setFontSize(10).setForegroundColor('#0A1B45').build();
+  const gray = SpreadsheetApp.newTextStyle().setBold(false).setItalic(true).setFontSize(9).setForegroundColor('#6B6B6B').build();
+  range.setRichTextValue(SpreadsheetApp.newRichTextValue().setText(text)
+    .setTextStyle(0, header.length, bold).setTextStyle(header.length + 1, text.length, gray).build());
+}
+
+// Puts the example lines under the headers of a tab made before they existed (or fixes edited ones).
+// columns: [key, header, …] with the example at exampleAt. Returns true when something changed.
+// row: the header row's values, when they were just read
+function refreshHeaders_(sheet, columns, exampleAt, row) {
+  if (!sheet) return false;
+  const width = row ? row.length : sheet.getLastColumn();
+  if (width < 1) return false;
+  const current = (row || sheet.getRange(1, 1, 1, width).getValues()[0]).map((value) => String(value));
+  let changed = false;
+  columns.forEach((column) => {
+    const at = current.findIndex((value) => headerName_(value) === column[1]);
+    const want = headerText_(column[1], column[exampleAt]);
+    if (at === -1 || current[at] === want) return;
+    setHeader_(sheet.getRange(1, at + 1), column[1], column[exampleAt]);
+    changed = true;
+  });
+  if (changed) headerLook_(sheet, width);
+  return changed;
+}
+
+// Room for two lines in the header row
+function headerLook_(sheet, width) {
+  sheet.getRange(1, 1, 1, width).setWrap(true).setVerticalAlignment('top');
+  sheet.setRowHeight(1, 48);
+}
+
+// Participants columns: [key, header, group, width, note, example]
+// The example shows under the header in gray ("e.g. Jane Smith"); AUTO says the script fills it in.
 // Columns are found by their header, so organizers may move them or add their own.
 const COLUMNS = [
-  ['id', 'ID', 'sub', 100, 'Set automatically. A = sent an abstract, I = added by the organizers.'],
-  ['submitted', 'Submitted', 'sub', 105, ''],
-  ['name', 'Name', 'sub', 170, 'To invite a speaker, panelist or keynote, type their name and email in a new row, pick the Role and tick Invite.'],
-  ['email', 'Email', 'sub', 210, ''],
-  ['affiliation', 'Affiliation', 'sub', 180, ''],
-  ['stage', 'Career stage', 'sub', 120, ''],
-  ['format', 'Asked for', 'sub', 90, 'What they chose on the abstract form.'],
-  ['topic', 'Topic', 'sub', 170, ''],
-  ['title', 'Title', 'sub', 240, ''],
-  ['abstract', 'Abstract', 'sub', 300, ''],
-  ['coauthors', 'Co-authors', 'sub', 200, ''],
-  ['role', 'Role', 'decide', 105, 'Talk, Poster, Panelist or Keynote. Starts as what they asked for; change it if needed.'],
+  ['id', 'ID', 'sub', 100, 'Set automatically. A = sent an abstract, I = added by the organizers.', AUTO],
+  ['submitted', 'Submitted', 'sub', 105, '', AUTO],
+  ['name', 'Name', 'sub', 170, 'To invite a speaker, panelist or keynote, type their name and email in a new row, pick the Role and tick Invite.', 'Jane Smith'],
+  ['email', 'Email', 'sub', 210, '', 'jane.smith@nasa.gov'],
+  ['affiliation', 'Affiliation', 'sub', 180, '', 'Embry-Riddle'],
+  ['stage', 'Career stage', 'sub', 120, '', 'Faculty'],
+  ['format', 'Asked for', 'sub', 90, 'What they chose on the abstract form.', 'Talk'],
+  ['topic', 'Topic', 'sub', 170, '', 'Robotics'],
+  ['title', 'Title', 'sub', 240, '', 'Rovers for lunar mapping'],
+  ['abstract', 'Abstract', 'sub', 300, '', 'We present a small rover that…'],
+  ['coauthors', 'Co-authors', 'sub', 200, '', 'John Doe, Ana Lee'],
+  ['role', 'Role', 'decide', 105, 'Talk, Poster, Panelist or Keynote. Starts as what they asked for; change it if needed.', 'Panelist'],
   ['invite', 'Invite', 'decide', 70, 'For someone you typed in: tick to email them an invitation with a link to say yes or no. It goes out about 10 minutes later. Untick before then to cancel. You get an email with their answer.'],
   ['accept', 'Accept', 'decide', 75, 'Tick to accept. The email goes out about 10 minutes later. Untick before then to cancel. For someone invited who said yes by email, tick this to send them their welcome email.'],
   ['reject', 'Not accepted', 'decide', 100, 'Tick to decline. The email goes out about 10 minutes later. Untick before then to cancel. For someone invited who said no by email, this just marks them Declined, with no email.'],
-  ['inviteNote', 'Invitation note', 'decide', 220, 'Optional. A personal line for the invitation email and their page, like "We would love to have you on the space biology panel."'],
-  ['notes', 'Notes', 'decide', 220, 'For organizers only. Never emailed. Messages people add when they answer an invitation are added here.'],
-  ['status', 'Status', 'progress', 110, 'Submitted, Invited, Accepted, Complete, Declined or Not accepted. Set automatically.'],
-  ['missing', 'Missing', 'progress', 250, 'What is still needed, when a decision email or invitation will go out, or that an invitation is waiting for an answer. Set automatically.'],
-  ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Registrations tab. You can also tick it yourself.'],
-  ['inProgram', 'In program', 'progress', 200, 'Where they are in the Program tab, or "Not yet" for an accepted person who is not placed yet. Set automatically.'],
-  ['headshot', 'Headshot', 'progress', 200, ''],
-  ['bio', 'Bio', 'progress', 280, 'Their bio from the portal. You can edit it here.'],
-  ['slides', 'Slides', 'progress', 200, ''],
-  ['poster', 'Poster', 'progress', 200, ''],
-  ['website', 'On website', 'progress', 95, 'Yes if they agreed to show their photo and bio on the website.'],
-  ['portal', 'Portal link', 'progress', 200, 'Their private link. Only share it with them.'],
-  ['folder', 'Folder', 'progress', 200, ''],
+  ['inviteNote', 'Invitation note', 'decide', 220, 'Optional. A personal line for the invitation email and their page, like "We would love to have you on the space biology panel."', 'Join our biology panel!'],
+  ['notes', 'Notes', 'decide', 220, 'For organizers only. Never emailed. Messages people add when they answer an invitation are added here.', 'Prefers Thursday'],
+  ['status', 'Status', 'progress', 110, 'Submitted, Invited, Accepted, Complete, Declined or Not accepted. Set automatically.', AUTO],
+  ['missing', 'Missing', 'progress', 250, 'What is still needed, when a decision email or invitation will go out, or that an invitation is waiting for an answer. Set automatically.', AUTO],
+  ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Registrations tab. You can also tick it yourself.', AUTO],
+  ['inProgram', 'In program', 'progress', 200, 'Where they are in the Program tab, or "Not yet" for an accepted person who is not placed yet. Set automatically.', AUTO],
+  ['headshot', 'Headshot', 'progress', 200, '', AUTO],
+  ['bio', 'Bio', 'progress', 280, 'Their bio from the portal. You can edit it here.', AUTO],
+  ['slides', 'Slides', 'progress', 200, '', AUTO],
+  ['poster', 'Poster', 'progress', 200, '', AUTO],
+  ['website', 'On website', 'progress', 95, 'Yes if they agreed to show their photo and bio on the website.', AUTO],
+  ['portal', 'Portal link', 'progress', 200, 'Their private link. Only share it with them.', AUTO],
+  ['folder', 'Folder', 'progress', 200, '', AUTO],
   ['token', 'Token', 'system', 120, 'Used by the script. Do not edit.'],
   ['tickedAt', 'Ticked at', 'system', 140, 'Used by the script. Do not edit.'],
   ['decision', 'Decision', 'system', 100, 'Used by the script. Do not edit.'],
@@ -136,22 +193,22 @@ const COLUMNS = [
 
 const GROUP_COLORS = { sub: '#E8ECF4', decide: '#FDF0D5', progress: '#DDF3FD', system: '#EEEEEE' };
 
-// [label, default, what it does]. The value column of the Settings tab is read by these labels.
+// [label, default, what it does, example]. The value column of the Settings tab is read by these labels.
 function defaultSettings_(year) {
   return [
-    ['Year', year, 'The workshop year this Sheet is for.'],
-    ['Emails come from', 'ASTRA Workshop', 'The sender name people see.'],
-    ['Replies go to', 'info@astraworkshop.org', 'Where replies to the emails go.'],
-    ['Send alerts to', 'info@astraworkshop.org', 'Email addresses that get an alert for each new abstract, contact message and sponsorship inquiry, separated by commas. Leave empty for no alerts.'],
-    ['Upload deadline', '', 'Shown in the portal and in the emails, like "September 15, 2027". Leave empty until it is set.'],
-    ['Registration page', SITE + '/' + year + '/registration/', 'Where the portal sends people to register.'],
-    ['Talk speakers must register', true, 'Tick if talk speakers need a registration to be Complete.'],
-    ['Poster presenters must register', true, 'Tick if poster presenters need a registration to be Complete.'],
-    ['Panelists must register', false, 'Tick if panelists need a registration to be Complete.'],
-    ['Keynote speakers must register', false, 'Tick if keynote speakers need a registration to be Complete.'],
-    ['Bio word limit', 200, 'Longest bio the portal accepts, in words.'],
-    ['Minutes before decision emails send', 10, 'How long a ticked Accept or Not accepted waits before the email goes out.'],
-    ['Program time zone', 'All times Eastern', 'Shown above the program on the website.'],
+    ['Year', year, 'The workshop year this Sheet is for.', String(year)],
+    ['Emails come from', 'ASTRA Workshop', 'The sender name people see.', 'ASTRA Workshop'],
+    ['Replies go to', 'info@astraworkshop.org', 'Where replies to the emails go.', 'info@astraworkshop.org'],
+    ['Send alerts to', 'info@astraworkshop.org', 'Email addresses that get an alert for each new abstract, contact message, sponsorship request and invitation answer, separated by commas. Leave empty for no alerts.', 'info@astraworkshop.org, name@my.erau.edu'],
+    ['Upload deadline', '', 'Shown in the portal and in the emails, like "September 15, ' + year + '". Leave empty until it is set.', 'September 15, ' + year],
+    ['Registration page', SITE + '/' + year + '/registration/', 'Where the portal sends people to register.', SITE + '/' + year + '/registration/'],
+    ['Talk speakers must register', true, 'Tick if talk speakers need a registration to be Complete.', 'Ticked'],
+    ['Poster presenters must register', true, 'Tick if poster presenters need a registration to be Complete.', 'Ticked'],
+    ['Panelists must register', false, 'Tick if panelists need a registration to be Complete.', 'Not ticked'],
+    ['Keynote speakers must register', false, 'Tick if keynote speakers need a registration to be Complete.', 'Not ticked'],
+    ['Bio word limit', 200, 'Longest bio the portal accepts, in words.', '200'],
+    ['Minutes before decision emails send', 10, 'How long a ticked Invite, Accept or Not accepted waits before the email goes out. Keep it at 10 so there is time to untick.', '10'],
+    ['Program time zone', 'All times Eastern', 'Shown above the program on the website.', 'All times Eastern'],
   ];
 }
 
@@ -190,9 +247,13 @@ const DEFAULT_EMAILS = [
     'You are all set for ASTRA {year}',
     'Hi {first name},\n\nThank you! We have everything we need from you for ASTRA {year}.\n\nYou can still open your portal to check or replace your files:\n{portal link}\n\nSee you at the workshop.\n\nThe ASTRA Workshop organizers\n{website}',
     'Once someone has everything in.'],
+  ['Sponsorship received',
+    'Thank you for your interest in sponsoring ASTRA {year}',
+    'Hi {first name},\n\nThank you for your interest in sponsoring ASTRA {year}. We received your request for {organization}.\n\n{choices}\n\nThe organizers will be in touch soon with the next steps. If you have any questions in the meantime, just reply to this email.\n\nThe ASTRA Workshop organizers\n{website}',
+    'Right after someone sends the sponsorship form on the website.'],
 ];
 const OLD_EMAIL_NAMES = { Invited: 'Welcome' };
-const EMAIL_HELP = 'Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}, and {note} (the Invitation note) in the invitation. Keep them spelled exactly like this.';
+const EMAIL_HELP = 'Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}, {note} (the Invitation note) in the invitation, and {organization} and {choices} (the level and add-ons they picked) in the sponsorship email. Keep them spelled exactly like this.';
 
 // ---------------------------------------------------------------------------
 //  Web app: the website talks to these
@@ -211,7 +272,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     const p = (e && e.parameter) || {};
-    if (p.form) return json_(receiveForm_(p));
+    if (p.form) return json_(receiveForm_(p, (e && e.parameters) || {}));
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (body.action === 'answer') return json_(answerInvitation_(body));
     if (body.action === 'bio') return json_(saveBio_(body));
@@ -456,7 +517,7 @@ function table_(ctx) {
   const width = Math.max(sheet.getLastColumn(), 1);
   const height = Math.max(sheet.getLastRow(), 1);
   const values = sheet.getRange(1, 1, height, width).getValues();
-  const headers = values[0].map((header) => String(header).trim());
+  const headers = values[0].map(headerName_);
   const cols = {};
   COLUMNS.forEach((column) => { cols[column[0]] = headers.indexOf(column[1]) + 1; });
   const rows = values.slice(1).map((line, i) => {
@@ -474,9 +535,12 @@ function table_(ctx) {
 // next to the column before it, or hidden at the end for the script's own columns
 function ensureColumns_(sheet) {
   const width = Math.max(sheet.getLastColumn(), 1);
-  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map((header) => String(header).trim());
+  const row = sheet.getRange(1, 1, 1, width).getValues()[0];
+  const headers = row.map(headerName_);
+  let added = false;
   COLUMNS.forEach((column, i) => {
     if (headers.indexOf(column[1]) !== -1) return;
+    added = true;
     const before = i > 0 ? headers.indexOf(COLUMNS[i - 1][1]) : -1;
     let at;
     if (column[2] !== 'system' && before !== -1) {
@@ -490,13 +554,15 @@ function ensureColumns_(sheet) {
       headers.push(column[1]);
     }
     const header = sheet.getRange(1, at);
-    header.setValue(column[1]).setFontWeight('bold').setFontColor('#0A1B45').setBackground(GROUP_COLORS[column[2]]);
+    header.setFontWeight('bold').setFontColor('#0A1B45').setBackground(GROUP_COLORS[column[2]]);
+    setHeader_(header, column[1], column[5]);
     if (column[4]) header.setNote(column[4]);
     sheet.setColumnWidth(at, column[3]);
     if (column[2] === 'system') sheet.hideColumns(at);
     if (column[0] === 'inProgram') notYetRule_(sheet, at);
     if (column[0] === 'invite') inviteAdded_(sheet, at, headers);
   });
+  refreshHeaders_(sheet, COLUMNS, 5, added ? null : row);
 }
 
 // An older Sheet getting the Invite column: boxes on the rows typed in by the organizers,
@@ -720,9 +786,10 @@ function emailVars_(ctx, row) {
 }
 
 // Sends one of the Emails tab messages to the person. Returns true when it went out.
-function sendTemplate_(ctx, name, row) {
+// words: the {words} to fill in, when the email is not about a Participants row
+function sendTemplate_(ctx, name, row, words) {
   const template = templates_(ctx)[name];
-  const vars = emailVars_(ctx, row);
+  const vars = words || emailVars_(ctx, row);
   // An empty {word} on a line of its own leaves no gap behind
   const message = fill_(template.message, vars).replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, '\n\n');
   return sendMail_(ctx, clean_(row.email), fill_(template.subject, vars), message);
@@ -983,7 +1050,7 @@ function actionRows_(year) {
   return [
     ['Check everything now', 'Runs by itself every few minutes. Tick to run it right away.'],
     ['Send reminders now', 'Emails everyone accepted who still has something missing, and everyone invited who has not answered after a day (at most once a day each).'],
-    ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. It shows there about 2 minutes later.'],
+    ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. Also puts the Sponsor options tab on the Sponsorship page. It shows there about 2 minutes later.'],
     ['Publish working program', 'Puts the Program tab on the website as the working program, marked as still changing, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.'],
     ['Publish final program', 'The same, marked as the final program. Tick again after any late change.'],
     ['Publish recordings and photos', 'After the workshop: puts the Recordings tab and the photos in 05 Conference Photos > Website picks on the ASTRA ' + year + ' past workshop page. Still works after archiving.'],
@@ -1047,14 +1114,17 @@ function sendReminders_(ctx) {
 //  Website forms
 // ---------------------------------------------------------------------------
 
-function receiveForm_(p) {
+// p: the first value of each field. all: every value, as lists (for a group of checkboxes)
+function receiveForm_(p, all) {
   // Spam check: people never see the "website" field, so only bots fill it in
   if (has_(p.website)) return { ok: true };
   const form = clean_(p.form, 40);
   if (form !== 'Abstracts' && form !== 'Contact' && form !== 'Sponsorship') return { ok: false, error: 'Unknown form.' };
   return withLock_(() => {
     const ctx = context_();
-    return form === 'Abstracts' ? receiveAbstract_(ctx, p) : receiveMessage_(ctx, form, p);
+    if (form === 'Abstracts') return receiveAbstract_(ctx, p);
+    if (form === 'Sponsorship') return receiveSponsor_(ctx, p, all || {});
+    return receiveMessage_(ctx, form, p);
   });
 }
 
@@ -1107,8 +1177,7 @@ function receiveAbstract_(ctx, p) {
   return { ok: true, id: row.id };
 }
 
-// Contact and sponsorship messages: one tab per form, a column per field
-// Contact and sponsorship tabs: readable column names, in the order of the form
+// Contact messages: a tab named after the form, a column per field, in the order of the form
 const MESSAGE_FIELDS = { organization: 'Organization', name: 'Name', email: 'Email', topic: 'Topic', message: 'Message' };
 
 function fieldLabel_(key) {
@@ -1149,6 +1218,168 @@ function receiveMessage_(ctx, form, p) {
   const who = clean_(p.name) || clean_(p.organization) || 'the website';
   const body = keys.filter((key) => has_(p[key])).map((key) => fieldLabel_(key) + ': ' + clean_(p[key])).join('\n\n');
   notifyOrganizers_(ctx, 'New ' + (form === 'Contact' ? 'contact message' : 'sponsorship inquiry') + ' from ' + who, body, p.email);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+//  Sponsorship: what sponsors can pick (Sponsor options) and who asked (Sponsors)
+// ---------------------------------------------------------------------------
+
+const SPONSOR_KINDS = ['Level', 'Add-on'];
+const NOT_SURE = 'Not sure yet';
+
+// Sponsor options tab: [key, header, width, note, example]
+const SPONSOR_OPTION_COLUMNS = [
+  ['kind', 'Type', 110, 'Level or Add-on. On the Sponsorship page, a sponsor picks one level and any number of add-ons. Tick Publish event details on Start here to show changes on the website.', 'Level'],
+  ['name', 'Option', 220, 'The name sponsors see.', 'Gold Sponsor'],
+  ['price', 'Price', 120, 'Optional. Leave empty to show no price.', '$2,500'],
+  ['includes', 'What it includes', 520, 'Optional. Shown with the option on the Sponsorship page.', 'Logo on the website and program, an exhibit table and two registrations'],
+];
+
+// Sponsors tab: [key, header, width, note, example]
+const SPONSOR_STATUSES = ['New', 'In touch', 'Invoice sent', 'Paid', 'Not going ahead'];
+const SPONSOR_COLUMNS = [
+  ['received', 'Received', 110, 'Set automatically when someone sends the form on the Sponsorship page. You can also add a sponsor yourself on a new row.', AUTO],
+  ['organization', 'Organization', 200, '', 'Acme Space Systems'],
+  ['name', 'Contact', 170, '', 'Jane Smith'],
+  ['email', 'Email', 220, '', 'jane.smith@acmespace.com'],
+  ['phone', 'Phone', 140, 'Optional on the form.', '(386) 555-0142'],
+  ['url', 'Website', 200, 'Optional on the form.', 'https://acmespace.com'],
+  ['level', 'Level', 160, 'The level they picked on the form, or "' + NOT_SURE + '". You can change it.', 'Gold Sponsor'],
+  ['addons', 'Add-ons', 220, 'The add-ons they picked, separated by commas.', 'Coffee break, Lanyards'],
+  ['message', 'Message', 300, 'What they wrote on the form.', 'Can we bring a rover to show?'],
+  ['status', 'Status', 140, 'Starts as New. Change it as things move along: In touch, Invoice sent, Paid or Not going ahead.', 'In touch'],
+  ['amount', 'Amount', 110, 'Optional. What they agreed to pay.', '$2,500'],
+  ['notes', 'Notes', 260, 'For organizers only. Never emailed.', 'Logo received'],
+];
+
+function buildSponsorOptionsTab_(sheet) {
+  headerRow_(sheet, SPONSOR_OPTION_COLUMNS);
+  const rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, 1, rows, SPONSOR_OPTION_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
+  // Plain text, so Sheets keeps a price like "$2,500" or "Ask us" as typed
+  sheet.getRange(2, 3, rows, 1).setNumberFormat('@');
+  sheet.getRange(2, 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(SPONSOR_KINDS, true).setAllowInvalid(false)
+      .setHelpText('Pick Level or Add-on.').build());
+}
+
+function buildSponsorsTab_(sheet) {
+  headerRow_(sheet, SPONSOR_COLUMNS);
+  const rows = sheet.getMaxRows() - 1;
+  const at = (key) => SPONSOR_COLUMNS.findIndex((column) => column[0] === key) + 1;
+  sheet.setFrozenColumns(at('organization'));
+  sheet.getRange(2, 1, rows, SPONSOR_COLUMNS.length).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  sheet.getRange(2, at('received'), rows, 1).setNumberFormat('mmm d, yyyy');
+  sheet.getRange(2, at('phone'), rows, 1).setNumberFormat('@');
+  sheet.getRange(2, at('amount'), rows, 1).setNumberFormat('@');
+  const status = sheet.getRange(2, at('status'), rows, 1);
+  status.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SPONSOR_STATUSES, true).setAllowInvalid(true)
+    .setHelpText('New, In touch, Invoice sent, Paid or Not going ahead.').build());
+  const rule = (text, background, color) => SpreadsheetApp.newConditionalFormatRule()
+    .whenTextEqualTo(text).setBackground(background).setFontColor(color).setBold(text === 'Paid').setRanges([status]).build();
+  sheet.setConditionalFormatRules([
+    rule('New', '#FDF0D5', '#7A4B00'),
+    rule('In touch', '#DDF3FD', '#0A4C78'),
+    rule('Invoice sent', '#E8ECF4', '#0A1B45'),
+    rule('Paid', '#D3F2DC', '#14622F'),
+    rule('Not going ahead', '#F1F1F1', '#6B6B6B'),
+  ]);
+}
+
+// The Sponsor options tab as [{ kind: 'level' | 'addon', name, price, includes }]
+function sponsorOptions_(ctx) {
+  const sheet = ctx.book.getSheetByName(TAB.sponsorOptions);
+  const list = [];
+  if (!sheet || sheet.getLastRow() < 2) return list;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, SPONSOR_OPTION_COLUMNS.length).getDisplayValues().forEach((line) => {
+    const name = clean_(line[1], 200);
+    if (!name || list.some((option) => option.name === name)) return;
+    const price = clean_(line[2], 60);
+    list.push({
+      kind: /^add/i.test(clean_(line[0])) ? 'addon' : 'level',
+      name: name,
+      price: /^\d[\d,]*(\.\d\d)?$/.test(price) ? '$' + price : price,
+      includes: clean_(line[3], 2000),
+    });
+  });
+  return list;
+}
+
+// The Sponsors tab (made if it is missing), with any column the script needs put back at the end
+function sponsorsSheet_(ctx) {
+  let sheet = ctx.book.getSheetByName(TAB.sponsors);
+  if (!sheet) {
+    sheet = ctx.book.insertSheet(TAB.sponsors, ctx.book.getNumSheets());
+    buildSponsorsTab_(sheet);
+  }
+  const width = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(headerName_);
+  SPONSOR_COLUMNS.forEach((column) => {
+    if (headers.indexOf(column[1]) !== -1) return;
+    const header = sheet.getRange(1, headers.length + 1);
+    header.setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+    setHeader_(header, column[1], column[4]);
+    if (column[3]) header.setNote(column[3]);
+    headers.push(column[1]);
+  });
+  const cols = {};
+  SPONSOR_COLUMNS.forEach((column) => { cols[column[0]] = headers.indexOf(column[1]) + 1; });
+  return { sheet: sheet, cols: cols, width: headers.length };
+}
+
+function receiveSponsor_(ctx, p, all) {
+  const organization = clean_(p.organization, 300);
+  const name = clean_(p.name, 200);
+  const email = normEmail_(clean_(p.email, 200));
+  if (!organization || !name || !EMAIL_RE.test(email)) throw UserError_('Please fill in your organization, name and email.');
+  const level = clean_(p.level, 200);
+  const addons = [].concat(all.addons || p.addons || [])
+    .map((value) => clean_(value, 200)).filter((value, i, list) => value && list.indexOf(value) === i).slice(0, 30);
+  const t = sponsorsSheet_(ctx);
+
+  // The same request sent twice in a row (a double click) is kept once
+  if (t.sheet.getLastRow() > 1) {
+    const recent = t.sheet.getRange(2, 1, t.sheet.getLastRow() - 1, t.width).getValues().some((line) =>
+      normEmail_(line[t.cols.email - 1]) === email && clean_(line[t.cols.organization - 1]) === organization
+      && line[t.cols.received - 1] instanceof Date && ctx.now.getTime() - line[t.cols.received - 1].getTime() < 15 * 60000);
+    if (recent) return { ok: true };
+  }
+
+  const values = {
+    received: ctx.now,
+    organization: organization,
+    name: name,
+    email: email,
+    phone: clean_(p.phone, 60),
+    url: clean_(p.url, 500),
+    level: level,
+    addons: addons.join(', '),
+    message: clean_(p.message, 5000),
+    status: 'New',
+  };
+  const line = new Array(t.width).fill('');
+  Object.keys(values).forEach((key) => {
+    line[t.cols[key] - 1] = values[key] instanceof Date ? values[key] : safe_(values[key]);
+  });
+  t.sheet.getRange(Math.max(t.sheet.getLastRow(), 1) + 1, 1, 1, t.width).setValues([line]);
+
+  const choices = [level ? 'Level: ' + level : '', addons.length ? 'Add-ons: ' + addons.join(', ') : ''].filter(Boolean).join('\n');
+  sendTemplate_(ctx, 'Sponsorship received', { email: email }, {
+    'first name': firstName_(name),
+    name: name,
+    organization: organization,
+    choices: choices,
+    year: ctx.year,
+    website: SITE,
+  });
+  const details = [
+    name + ' (' + email + ')' + (values.phone ? ', ' + values.phone : ''),
+    values.url ? 'Website: ' + values.url : '',
+    choices,
+    values.message ? 'Message:\n' + values.message : '',
+  ].filter(Boolean).join('\n\n');
+  notifyOrganizers_(ctx, 'New sponsorship request from ' + organization, details, email);
   return { ok: true };
 }
 
@@ -1382,28 +1613,28 @@ function finishUpload_(up, fileId) {
 // ---------------------------------------------------------------------------
 
 // [key, header, width, note]
-// Program tab columns: [key, header, width, note]. They are found by their header.
+// Program tab columns: [key, header, width, note, example]. They are found by their header.
 const PROGRAM_COLUMNS = [
-  ['day', 'Day', 170, 'Like "Thursday, October 7". Sessions are grouped by day, in the order the days first appear.'],
-  ['theme', 'Day theme', 220, 'Optional. Fill it in on any one row of that day.'],
-  ['time', 'Time', 90, 'Like "9:00 AM".'],
-  ['kind', 'Kind', 140, 'Pick one, or type your own.'],
-  ['title', 'Title', 320, 'For a talk or keynote with one speaker, leave it empty to use their title from Participants.'],
-  ['speakers', 'Speakers', 300, 'Names, separated by commas. Pick them in "Add a speaker", or type them. Accepted participants and people on the Guests tab get their affiliation, photo and bio on the website. Other names are shown as typed.'],
-  ['add', 'Add a speaker', 170, 'Pick a name to add it to Speakers on the same row. The list holds every accepted participant and everyone on the Guests tab.'],
-  ['moderator', 'Moderator', 220, 'Optional. A name, or "Name, Organization".'],
-  ['room', 'Room', 120, 'Optional.'],
-  ['check', 'Check', 340, 'Set automatically: names not found, and speakers still missing a photo or bio.'],
+  ['day', 'Day', 170, 'Like "Thursday, October 7". Sessions are grouped by day, in the order the days first appear.', 'Thursday, October 7'],
+  ['theme', 'Day theme', 220, 'Optional. Fill it in on any one row of that day.', 'Space robotics'],
+  ['time', 'Time', 90, 'Like "9:00 AM".', '9:00 AM'],
+  ['kind', 'Kind', 140, 'Pick one, or type your own.', 'Panel'],
+  ['title', 'Title', 320, 'For a talk or keynote with one speaker, leave it empty to use their title from Participants.', 'Panel 1: Robots in orbit'],
+  ['speakers', 'Speakers', 300, 'Names, separated by commas. Pick them in "Add a speaker", or type them. Accepted participants and people on the Guests tab get their affiliation, photo and bio on the website. Other names are shown as typed.', 'Jane Smith, John Doe'],
+  ['add', 'Add a speaker', 170, 'Pick a name to add it to Speakers on the same row. The list holds every accepted participant and everyone on the Guests tab.', 'Jane Smith'],
+  ['moderator', 'Moderator', 220, 'Optional. A name, or "Name, Organization".', 'Ana Lee, Embry-Riddle'],
+  ['room', 'Room', 120, 'Optional.', 'Ballroom A'],
+  ['check', 'Check', 340, 'Set automatically: names not found, and speakers still missing a photo or bio.', AUTO],
 ];
 const SESSION_KINDS = ['Keynote', 'Talk', 'Featured Talk', 'Panel', 'Poster Session', 'Fireside Chat', 'Technical Session', 'Career Session', 'Session', 'Break'];
 
-// Guests tab: people on the program who did not come through the portal
+// Guests tab: people on the program who did not come through the portal. [key, header, width, note, example]
 const GUEST_COLUMNS = [
-  ['name', 'Name', 200, 'Someone on the program who is not in Participants, like a dean giving opening remarks or an invited moderator. Once added here, they appear in the Program tab\'s "Add a speaker" lists.'],
-  ['org', 'Affiliation', 220, 'Optional.'],
-  ['bio', 'Bio', 420, 'Optional. Shown on the website\'s Program page.'],
-  ['photo', 'Photo', 280, 'Optional. A link to their photo in this account\'s Google Drive: right-click the photo in Drive, choose Share > Copy link, and paste it here. Any photo works; the website crops it to a circle.'],
-  ['check', 'Check', 300, 'Set automatically.'],
+  ['name', 'Name', 200, 'Someone on the program who is not in Participants, like a dean giving opening remarks or an invited moderator. Once added here, they appear in the Program tab\'s "Add a speaker" lists.', 'Dr. Jane Smith'],
+  ['org', 'Affiliation', 220, 'Optional.', 'Embry-Riddle'],
+  ['bio', 'Bio', 420, 'Optional. Shown on the website\'s Program page.', 'Jane Smith is the dean of…'],
+  ['photo', 'Photo', 280, 'Optional. A link to their photo in this account\'s Google Drive: right-click the photo in Drive, choose Share > Copy link, and paste it here. Any photo works; the website crops it to a circle.', 'https://drive.google.com/file/d/…'],
+  ['check', 'Check', 300, 'Set automatically.', AUTO],
 ];
 
 // Parts added after a Sheet was made: new tabs, the "Add a speaker" column and any
@@ -1446,7 +1677,9 @@ function addNewParts_(ctx) {
   if (!book.getSheetByName(TAB.program)) buildProgramTab_(book.insertSheet(TAB.program, after(TAB.people)), book);
   if (!book.getSheetByName(TAB.guests)) buildGuestsTab_(book.insertSheet(TAB.guests, after(TAB.program)));
   if (!book.getSheetByName(TAB.website)) buildWebsiteTab_(book.insertSheet(TAB.website, after(TAB.guests)), ctx.year);
-  if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.website)));
+  if (!book.getSheetByName(TAB.sponsorOptions)) buildSponsorOptionsTab_(book.insertSheet(TAB.sponsorOptions, after(TAB.website)));
+  if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.sponsorOptions)));
+  if (!book.getSheetByName(TAB.sponsors)) buildSponsorsTab_(book.insertSheet(TAB.sponsors, after(TAB.registrations)));
   const program = book.getSheetByName(TAB.program);
   const cols = programCols_(program);
   if (!cols.add && cols.speakers) {
@@ -1454,15 +1687,33 @@ function addNewParts_(ctx) {
     setUpAddColumn_(program, cols.speakers + 1, book);
   }
 
+  // The gray example lines under the headers, and the Example columns
+  [[TAB.program, PROGRAM_COLUMNS], [TAB.guests, GUEST_COLUMNS], [TAB.recordings, RECORDING_COLUMNS],
+    [TAB.sponsorOptions, SPONSOR_OPTION_COLUMNS], [TAB.sponsors, SPONSOR_COLUMNS]].forEach((tab) => {
+    refreshHeaders_(book.getSheetByName(tab[0]), tab[1], 4);
+  });
+  exampleColumn_(book.getSheetByName(TAB.website), websiteRows_(ctx.year), 3);
+  exampleColumn_(book.getSheetByName(TAB.settings), defaultSettings_(ctx.year), 3);
+
   addEmails_(book);
 
   const start = book.getSheetByName(TAB.start);
   if (!start || start.getLastRow() < 1) return;
   const labels = start.getRange(1, 1, start.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
-  const step3 = labels.indexOf(OLD_START_STEP_3);
-  if (step3 !== -1) {
-    start.getRange(step3 + 1, 1).setValue(START_STEP_3);
-    labels[step3] = START_STEP_3;
+  // A Sheet from before a newer version added "How it works" lines gets the new list
+  // (kept as it is once it has them all, so organizers may reword them)
+  const steps = startSteps_(ctx.year);
+  const first = labels.findIndex((label) => /^1\. /.test(label));
+  if (first !== -1) {
+    let last = first;
+    while (last + 1 < labels.length && /^\d+\. /.test(labels[last + 1])) last += 1;
+    const count = last - first + 1;
+    if (count < steps.length) {
+      start.insertRowsBefore(last + 2, steps.length - count);
+      start.getRange(first + 1, 1, steps.length, 1).setValues(steps.map((step) => [step]))
+        .setWrap(true).setVerticalAlignment('top').setFontWeight('normal').setFontColor('#000000').setBackground(null);
+      labels.splice(first, count, ...steps);
+    }
   }
   const rows = actionRows_(ctx.year);
   const renamed = labels.indexOf('Update website');
@@ -1493,19 +1744,20 @@ function addNewParts_(ctx) {
 }
 
 // Header row of a tab made by the script: bold, tinted, with a note on each header
-function headerRow_(sheet, columns, widthAt, noteAt) {
-  sheet.getRange(1, 1, 1, columns.length).setValues([columns.map((column) => column[1])])
-    .setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4').setVerticalAlignment('middle');
-  sheet.setRowHeight(1, 34);
+// columns: [key, header, width, note, example]
+function headerRow_(sheet, columns) {
+  sheet.getRange(1, 1, 1, columns.length).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
   columns.forEach((column, i) => {
-    sheet.setColumnWidth(i + 1, column[widthAt]);
-    if (column[noteAt]) sheet.getRange(1, i + 1).setNote(column[noteAt]);
+    setHeader_(sheet.getRange(1, i + 1), column[1], column[4]);
+    sheet.setColumnWidth(i + 1, column[2]);
+    if (column[3]) sheet.getRange(1, i + 1).setNote(column[3]);
   });
+  headerLook_(sheet, columns.length);
   sheet.setFrozenRows(1);
 }
 
 function buildProgramTab_(sheet, book) {
-  headerRow_(sheet, PROGRAM_COLUMNS, 2, 3);
+  headerRow_(sheet, PROGRAM_COLUMNS);
   const width = PROGRAM_COLUMNS.length;
   const at = (key) => PROGRAM_COLUMNS.findIndex((column) => column[0] === key) + 1;
   const rows = sheet.getMaxRows() - 1;
@@ -1521,7 +1773,8 @@ function buildProgramTab_(sheet, book) {
 // The "Add a speaker" column: a list of names that the script moves into Speakers
 function setUpAddColumn_(sheet, col, book) {
   const column = PROGRAM_COLUMNS.find((item) => item[0] === 'add');
-  sheet.getRange(1, col).setValue(column[1]).setNote(column[3]).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+  sheet.getRange(1, col).setNote(column[3]).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+  setHeader_(sheet.getRange(1, col), column[1], column[4]);
   sheet.setColumnWidth(col, column[2]);
   const names = book.getSheetByName(TAB.names);
   sheet.getRange(2, col, sheet.getMaxRows() - 1, 1).clearDataValidations().setBackground('#F4F8FC').setDataValidation(
@@ -1538,7 +1791,7 @@ function buildNamesTab_(sheet) {
 }
 
 function buildGuestsTab_(sheet) {
-  headerRow_(sheet, GUEST_COLUMNS, 2, 3);
+  headerRow_(sheet, GUEST_COLUMNS);
   const rows = sheet.getMaxRows() - 1;
   sheet.getRange(2, 1, rows, GUEST_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
   sheet.getRange(1, GUEST_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
@@ -1547,7 +1800,7 @@ function buildGuestsTab_(sheet) {
 // Program tab columns by header: { day: 1, ... } (0 for a missing column) and the tab's width
 function programCols_(sheet) {
   const width = Math.max(sheet.getLastColumn(), PROGRAM_COLUMNS.length);
-  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map((header) => String(header).trim());
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(headerName_);
   const cols = { width: width };
   PROGRAM_COLUMNS.forEach((column) => { cols[column[0]] = headers.indexOf(column[1]) + 1; });
   return cols;
@@ -1988,30 +2241,51 @@ function commitFiles_(token, files, ownedDir, message) {
 const OPEN_STATES = ['Not yet open', 'Open', 'Closed'];
 const TBA = 'To be announced';
 // [label, kind, what it changes]. kind: section, date, text, state, number, price
+// [label, kind, what it changes, example]
 function websiteRows_(year) {
   return [
-    ['The workshop', 'section', ''],
-    ['First day', 'date', 'Leave empty until the dates are confirmed; the website shows "To be announced" until then.'],
-    ['Last day', 'date', 'The same as the first day for a one-day workshop.'],
-    ['Venue', 'text', 'Like "Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University".'],
-    ['City', 'text', 'Like "Daytona Beach, FL".'],
-    ['Key dates', 'section', 'A date, or text like "Early ' + year + '". Shown in the dates table on the ASTRA ' + year + ' page.'],
-    ['Call for abstracts opens', 'text', ''],
-    ['Abstract deadline', 'text', ''],
-    ['Decisions sent', 'text', ''],
-    ['Registration opens', 'text', ''],
-    ['Call for abstracts', 'section', ''],
-    ['Abstract form', 'state', 'Open: the form on the Call for Abstracts page sends abstracts to this Sheet. Not yet open: the form is only a preview. Closed: the page says the call has ended.'],
-    ['Abstract word limit', 'number', 'Like 300. Leave empty for no limit.'],
-    ['Registration', 'section', ''],
-    ['Registration status', 'state', 'Open shows the checkout below on the Registration page.'],
-    ['Student price', 'price', 'Like $25. Leave empty to show "To be announced".'],
-    ['Academic and Government price', 'price', ''],
-    ['Industry price', 'price', ''],
-    ['Checkout link', 'text', 'The ticket site\'s page for this workshop. The Registration page then shows a Register button that opens it. You can paste the ticket site\'s embed code instead, to show the checkout on the page itself.'],
-    ['Sponsorship', 'section', ''],
-    ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".'],
+    ['The workshop', 'section', '', ''],
+    ['First day', 'date', 'Leave empty until the dates are confirmed; the website shows "To be announced" until then.', 'October 7, ' + year],
+    ['Last day', 'date', 'The same as the first day for a one-day workshop.', 'October 8, ' + year],
+    ['Venue', 'text', 'Like "Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University".', 'Duva Ballrooms, Henderson Welcome Center, Embry-Riddle Aeronautical University'],
+    ['City', 'text', 'Like "Daytona Beach, FL".', 'Daytona Beach, FL'],
+    ['Key dates', 'section', 'A date, or text like "Early ' + year + '". Shown in the dates table on the ASTRA ' + year + ' page.', ''],
+    ['Call for abstracts opens', 'text', '', 'March 1, ' + year],
+    ['Abstract deadline', 'text', '', 'June 30, ' + year],
+    ['Decisions sent', 'text', '', 'Late July ' + year],
+    ['Registration opens', 'text', '', 'May 1, ' + year],
+    ['Call for abstracts', 'section', '', ''],
+    ['Abstract form', 'state', 'Open: the form on the Call for Abstracts page sends abstracts to this Sheet. Not yet open: the form is only a preview. Closed: the page says the call has ended.', 'Open'],
+    ['Abstract word limit', 'number', 'Like 300. Leave empty for no limit.', '300'],
+    ['Registration', 'section', '', ''],
+    ['Registration status', 'state', 'Open shows the checkout below on the Registration page.', 'Open'],
+    ['Student price', 'price', 'Like $25. Leave empty to show "To be announced".', '$25'],
+    ['Academic and Government price', 'price', '', '$90'],
+    ['Industry price', 'price', '', '$150'],
+    ['Checkout link', 'text', 'The ticket site\'s page for this workshop. The Registration page then shows a Register button that opens it. You can paste the ticket site\'s embed code instead, to show the checkout on the page itself.', 'https://www.tickettailor.com/events/astraworkshop/123456'],
+    ['Sponsorship', 'section', 'What sponsors can choose goes in the Sponsor options tab.', ''],
+    ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".', 'https://drive.google.com/file/d/…/view'],
   ];
+}
+
+// The gray Example column on the Website and Settings tabs (column D). Also fills it in on a
+// tab made before it existed. lines: [label, …] with the example at exampleAt.
+function exampleColumn_(sheet, lines, exampleAt) {
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const labels = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map((line) => String(line[0]).trim());
+  const range = sheet.getRange(1, 4, labels.length, 1);
+  const current = range.getValues().map((line) => String(line[0]));
+  const want = labels.map((label, i) => {
+    if (i === 0) return 'Example';
+    const line = lines.find((item) => item[0] === label);
+    return line && line[exampleAt] !== '' && line[exampleAt] != null ? String(line[exampleAt]) : current[i];
+  });
+  if (current.join('\n') === want.join('\n')) return;
+  // Kept as typed, so Sheets does not turn "300" or a date into a number
+  range.setNumberFormat('@').setValues(want.map((value) => [value]));
+  sheet.getRange(2, 4, labels.length - 1, 1).setFontStyle('italic').setFontColor('#6B6B6B').setWrap(true).setVerticalAlignment('top');
+  sheet.getRange(1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
+  sheet.setColumnWidth(4, 300);
 }
 
 function buildWebsiteTab_(sheet, year) {
@@ -2037,6 +2311,7 @@ function buildWebsiteTab_(sheet, year) {
   sheet.setColumnWidth(2, 320);
   sheet.setColumnWidth(3, 520);
   sheet.setFrozenRows(1);
+  exampleColumn_(sheet, lines, 3);
 }
 
 function isDate_(value) {
@@ -2161,7 +2436,10 @@ function websiteDetails_(ctx) {
     else out.registration.checkout_embed = checkout;
   }
   const packet = text('Sponsorship packet');
-  if (packet) out.sponsorship = { packet: packet };
+  const options = sponsorOptions_(ctx);
+  if (packet || options.length) out.sponsorship = {};
+  if (packet) out.sponsorship.packet = packet;
+  if (options.length) out.sponsorship.options = options;
 
   out.stage = reg === 'Open' ? 'Registration open' : call === 'Open' ? 'Call for abstracts open' : out.dates ? 'Dates announced' : 'In planning';
   return out;
@@ -2176,7 +2454,9 @@ function publishDetails_(ctx) {
   files['src/data/details/' + ctx.year + '.json'] = textBytes_(JSON.stringify(details, null, 2) + '\n');
   const changed = commitFiles_(token, files, '', 'Update the ' + ctx.year + ' event details');
   const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
-  const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase() + '.';
+  const offered = (details.sponsorship && details.sponsorship.options) || [];
+  const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase()
+    + '. Sponsor options: ' + (offered.length ? offered.length : 'none yet') + '.';
   if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary;
   return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary;
 }
@@ -2186,14 +2466,14 @@ function publishDetails_(ctx) {
 // ---------------------------------------------------------------------------
 
 const RECORDING_COLUMNS = [
-  ['title', 'Title', 380, 'What the video is, like "Keynote: Why Space Robotics Needs Better Simulators".'],
-  ['link', 'YouTube link', 380, 'The video\'s address on YouTube, like https://www.youtube.com/watch?v=… or https://youtu.be/…'],
-  ['check', 'Check', 280, 'Set automatically.'],
+  ['title', 'Title', 380, 'What the video is, like "Keynote: Why Space Robotics Needs Better Simulators".', 'Keynote: Space robotics'],
+  ['link', 'YouTube link', 380, 'The video\'s address on YouTube, like https://www.youtube.com/watch?v=… or https://youtu.be/…', 'https://youtu.be/AbCdEfGhIjK'],
+  ['check', 'Check', 280, 'Set automatically.', AUTO],
 ];
 const MAX_PHOTOS = 40;
 
 function buildRecordingsTab_(sheet) {
-  headerRow_(sheet, RECORDING_COLUMNS, 2, 3);
+  headerRow_(sheet, RECORDING_COLUMNS);
   const rows = sheet.getMaxRows() - 1;
   sheet.getRange(2, 1, rows, RECORDING_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
   sheet.getRange(1, RECORDING_COLUMNS.length, rows + 1, 1).setBackground('#EEEEEE').setFontColor('#555555');
@@ -2390,6 +2670,13 @@ function carryOver_(from, to) {
   };
   copyTab(TAB.emails, () => true);
   copyTab(TAB.settings, (label) => YEARLY_SETTINGS.indexOf(label) === -1);
+  // Sponsorship levels and add-ons usually stay much the same: start from last year's
+  const options = from.getSheetByName(TAB.sponsorOptions);
+  const next = to.getSheetByName(TAB.sponsorOptions);
+  if (options && next && options.getLastRow() > 1 && next.getLastRow() < 2) {
+    const width = SPONSOR_OPTION_COLUMNS.length;
+    next.getRange(2, 1, options.getLastRow() - 1, width).setValues(options.getRange(2, 1, options.getLastRow() - 1, width).getValues());
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2465,8 +2752,10 @@ function buildSheet_(book, year) {
   const program = book.insertSheet(TAB.program);
   buildGuestsTab_(book.insertSheet(TAB.guests));
   buildWebsiteTab_(book.insertSheet(TAB.website), year);
+  buildSponsorOptionsTab_(book.insertSheet(TAB.sponsorOptions));
   buildRecordingsTab_(book.insertSheet(TAB.recordings));
   const registrations = book.insertSheet(TAB.registrations);
+  buildSponsorsTab_(book.insertSheet(TAB.sponsors));
   const emails = book.insertSheet(TAB.emails);
   const settings = book.insertSheet(TAB.settings);
   buildNamesTab_(book.insertSheet(TAB.names));
@@ -2474,15 +2763,15 @@ function buildSheet_(book, year) {
 
   // Participants
   const rows = people.getMaxRows();
-  people.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS.map((column) => column[1])])
-    .setFontWeight('bold').setFontColor('#0A1B45').setVerticalAlignment('middle');
-  people.setRowHeight(1, 34);
+  people.getRange(1, 1, 1, COLUMNS.length).setFontWeight('bold').setFontColor('#0A1B45');
   COLUMNS.forEach((column, i) => {
     const header = people.getRange(1, i + 1);
     header.setBackground(GROUP_COLORS[column[2]]);
+    setHeader_(header, column[1], column[5]);
     if (column[4]) header.setNote(column[4]);
     people.setColumnWidth(i + 1, column[3]);
   });
+  headerLook_(people, COLUMNS.length);
   const col = (key) => COLUMNS.findIndex((column) => column[0] === key) + 1;
   people.setFrozenRows(1);
   people.setFrozenColumns(col('name'));
@@ -2522,7 +2811,7 @@ function buildSheet_(book, year) {
   // Settings
   const lines = defaultSettings_(year);
   settings.getRange(1, 1, 1, 3).setValues([['Setting', 'Value', 'What it does']]).setFontWeight('bold').setBackground('#E8ECF4');
-  settings.getRange(2, 1, lines.length, 3).setValues(lines).setVerticalAlignment('top').setWrap(true);
+  settings.getRange(2, 1, lines.length, 3).setValues(lines.map((line) => line.slice(0, 3))).setVerticalAlignment('top').setWrap(true);
   lines.forEach((line, i) => {
     if (typeof line[1] === 'boolean') settings.getRange(i + 2, 2).insertCheckboxes().setValue(line[1]);
   });
@@ -2531,31 +2820,39 @@ function buildSheet_(book, year) {
   settings.setColumnWidth(2, 300);
   settings.setColumnWidth(3, 460);
   settings.setFrozenRows(1);
+  exampleColumn_(settings, lines, 3);
 
   buildStartTab_(first, year);
 }
 
 const START_STEP_3 = '3. To invite a speaker, panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Invite. They get an email with a link to say yes or no, and you get an email with their answer. Add a personal line in Invitation note if you like. If someone already said yes, tick Accept instead.';
-const OLD_START_STEP_3 = '3. To add an invited panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Accept.';
+
+// The numbered "How it works" lines on Start here
+function startSteps_(year) {
+  return [
+    '1. Abstracts sent from the website appear in Participants by themselves, with a reference like A-' + year + '-001.',
+    '2. To accept someone, make sure their Role is right, then tick Accept. To decline, tick Not accepted. The email goes out about 10 minutes later; untick before then to cancel.',
+    START_STEP_3,
+    '4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder with their name, like "Jane Smith - Slides.pdf". Fixing a name here renames their folder and files.',
+    '5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.',
+    '6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.',
+    '7. Change the email wording in the Emails tab, and the deadline and options in Settings. The gray line under each column name, and the Example column, show what an entry looks like.',
+    '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and the Sponsor options tab (sponsorship levels and add-ons, with prices), then tick Publish event details.',
+    '9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with the level and add-ons they picked, and you get an email. Keep their Status up to date there.',
+    '10. Build the schedule in the Program tab, picking names in "Add a speaker". Add anyone not in Participants to the Guests tab first. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled. The In program column of Participants shows who is not placed yet.',
+    '11. After the workshop, add the YouTube links to the Recordings tab and the best photos to 05 Conference Photos > Website picks, then tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.',
+  ];
+}
 
 function buildStartTab_(sheet, year) {
   const text = [
     ['ASTRA ' + year + ' Workshop Sheet', '', '', ''],
     ['', '', '', ''],
     ['How it works', '', '', ''],
-    ['1. Abstracts sent from the website appear in Participants by themselves, with a reference like A-' + year + '-001.', '', '', ''],
-    ['2. To accept someone, make sure their Role is right, then tick Accept. To decline, tick Not accepted. The email goes out about 10 minutes later; untick before then to cancel.', '', '', ''],
-    [START_STEP_3, '', '', ''],
-    ['4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder with their name, like "Jane Smith - Slides.pdf". Fixing a name here renames their folder and files.', '', '', ''],
-    ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', '', '', ''],
-    ['6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.', '', '', ''],
-    ['7. Change the email wording in the Emails tab, and the deadline and options in Settings.', '', '', ''],
-    ['8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.', '', '', ''],
-    ['9. Build the schedule in the Program tab, picking names in "Add a speaker". Add anyone not in Participants to the Guests tab first. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled. The In program column of Participants shows who is not placed yet.', '', '', ''],
-    ['10. After the workshop, add the YouTube links to the Recordings tab and the best photos to 05 Conference Photos > Website picks, then tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.', '', '', ''],
+  ].concat(startSteps_(year).map((step) => [step, '', '', '']), [
     ['', '', '', ''],
     ['Actions', 'Tick', 'What it does', 'Last result'],
-  ];
+  ]);
   const actions = actionRows_(year).map((action) => [action[0], false, action[1], '']);
   const header = text.length;
   sheet.getRange(1, 1, text.length + actions.length, 4).setValues(text.concat(actions));

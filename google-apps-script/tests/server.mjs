@@ -4,6 +4,9 @@
 // Then build the site with this address as the forms endpoint (http://127.0.0.1:<port>/exec).
 // It prints a portal code for a talk, a poster, a panelist and a keynote, and for two
 // people who were invited and have not answered yet ("Invited Keynote", "Invited Panelist").
+// The Sponsor options tab has sample levels and add-ons: /details gives the event details file
+// "Publish event details" would make (save it as src/data/details/2027.json to build with them,
+// and never commit it), and /sponsors the Sponsors tab.
 import http from 'node:http';
 import { makeGoogle } from './google.mjs';
 
@@ -36,6 +39,16 @@ g.edit('Participants', 7, 'Role', 'Panelist');
 g.advance(11);
 g.call('runChecks');
 
+// Sample sponsorship levels and add-ons
+const options = g.tab('Sponsor options');
+[
+  ['Level', 'Gold Sponsor', '$2,500', 'Logo on the website, the program and the welcome slide\nAn exhibit table\nTwo registrations'],
+  ['Level', 'Silver Sponsor', '$1,000', 'Logo on the website and the program, and one registration'],
+  ['Level', 'Supporter', '$500', 'Name on the website and the program'],
+  ['Add-on', 'Coffee break', '$750', 'Your name and logo at a coffee break'],
+  ['Add-on', 'Student travel award', 'Ask us', 'Help a student attend, with your name on the award'],
+].forEach((line, i) => line.forEach((value, j) => options.set(i + 2, j + 1, value)));
+
 const tokens = {};
 g.people().forEach((row) => { tokens[(row.Status === 'Invited' ? 'Invited ' : '') + row.Role] = row.Token; });
 
@@ -53,12 +66,14 @@ const server = http.createServer((req, res) => {
     g.call('runChecks');
     return reply(200, { ok: true });
   }
+  if (url.pathname === '/details') return reply(200, g.get('websiteDetails_(context_())'));
+  if (url.pathname === '/sponsors') return reply(200, g.people('Sponsors'));
   if (url.pathname === '/mail') return reply(200, g.mail.map((m) => ({ to: m.to, subject: m.subject })));
   if (url.pathname === '/publish-program') {
     // Puts the talk and the panelist on the Program tab (the keynote moderates the panel)
     // and ticks "Publish working program" or, with ?stage=final, "Publish final program"
     const program = g.tab('Program');
-    const put = (row, values) => Object.entries(values).forEach(([header, value]) => program.set(row, program.cells[0].indexOf(header) + 1, value));
+    const put = (row, values) => Object.entries(values).forEach(([header, value]) => program.set(row, g.heads(program).indexOf(header) + 1, value));
     put(2, { Day: 'Thursday, October 7', Time: '9:00 AM', Kind: 'Talk', Speakers: 'Ada Lovelace', Room: 'Ballroom A' });
     put(3, { Day: 'Thursday, October 7', Time: '10:30 AM', Kind: 'Panel', Title: 'Panel 1: Robots in orbit', Speakers: 'Grace Hopper', Moderator: 'Katherine Johnson' });
     g.props.GITHUB_TOKEN = 'good-token';
@@ -81,8 +96,16 @@ const server = http.createServer((req, res) => {
     // Like Google: only simple requests (plain text or form data) get through
     const type = String(req.headers['content-type'] || '');
     if (!/^(text\/plain|application\/x-www-form-urlencoded)/.test(type)) return reply(415, { ok: false, error: 'not a simple request: ' + type });
-    const parameter = type.startsWith('application/x-www-form-urlencoded') ? Object.fromEntries(new URLSearchParams(body)) : {};
-    const out = g.call('doPost', { parameter, postData: { contents: body } });
+    // Like Google: parameter holds the first value of each name, parameters all of them
+    const parameter = {};
+    const parameters = {};
+    if (type.startsWith('application/x-www-form-urlencoded')) {
+      for (const [key, value] of new URLSearchParams(body)) {
+        if (!(key in parameter)) parameter[key] = value;
+        (parameters[key] = parameters[key] || []).push(value);
+      }
+    }
+    const out = g.call('doPost', { parameter, parameters, postData: { contents: body } });
     return reply(200, out.getContent());
   });
 });
