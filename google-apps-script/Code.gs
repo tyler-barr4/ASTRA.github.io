@@ -2496,8 +2496,8 @@ const TICKET_PAGE_SIZE = 100;
 // Tickets tab: [key, header, width, note, example]
 const TICKET_COLUMNS = [
   ['bought', 'Bought', 150, 'Filled in from Ticket Tailor every few minutes. Typing here changes nothing: the next check puts it back.', AUTO],
-  ['name', 'Name', 180, 'The ticket holder (the buyer, unless Ticket Tailor asks for each attendee).', AUTO],
-  ['email', 'Email', 230, 'Anyone here with a Valid ticket is ticked Registered in Participants, matched by email address.', AUTO],
+  ['name', 'Name', 180, 'The ticket holder, as asked for each ticket at checkout.', AUTO],
+  ['email', 'Email', 230, 'The ticket holder\'s email, asked for each ticket at checkout (the buyer\'s if it was not asked). Anyone here with a Valid ticket is ticked Registered in Participants, matched by email address.', AUTO],
   ['ticket', 'Ticket', 200, '', AUTO],
   ['price', 'Price', 80, '', AUTO],
   ['status', 'Status', 100, 'Valid, or Cancelled once the ticket is voided or refunded in Ticket Tailor.', AUTO],
@@ -2597,13 +2597,26 @@ function ticketRow_(ticket) {
   return [
     new Date(Number(ticket.created_at) * 1000),
     safe_(clean_(ticket.full_name || [ticket.first_name, ticket.last_name].filter(has_).join(' '), 200)),
-    safe_(normEmail_(clean_(ticket.email, 200))),
+    safe_(ticketEmail_(ticket)),
     safe_(clean_(ticket.description, 200)),
     isNaN(cents) ? '' : cents === 0 ? 'Free' : money_(cents, currency),
     String(ticket.status) === 'voided' ? 'Cancelled' : 'Valid',
     safe_(clean_(ticket.order_id, 60)),
     safe_(clean_(ticket.id, 60)),
   ];
+}
+
+// The ticket holder's email, asked for each ticket at checkout (an attendee question with "email"
+// in it), so a ticket bought for someone else matches that person. Otherwise the order's email.
+function ticketEmail_(ticket) {
+  const answers = Array.isArray(ticket.custom_questions) ? ticket.custom_questions : [];
+  for (let i = 0; i < answers.length; i += 1) {
+    const item = answers[i] || {};
+    const question = String(item.question || item.label || item.name || '');
+    const answer = normEmail_(clean_(item.answer != null ? item.answer : item.value, 200));
+    if (/e-?mail/i.test(question) && EMAIL_RE.test(answer)) return answer;
+  }
+  return normEmail_(clean_(ticket.email, 200));
 }
 
 // Rewrites the ticket rows when something changed. Returns true when it wrote.

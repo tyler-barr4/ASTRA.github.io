@@ -260,6 +260,14 @@ whose date is in that year. Once the key below is saved:
   register with the address they used. If someone used another address, add
   it to the Registrations tab or tick Registered yourself. A cancelled ticket
   does not untick Registered; untick it yourself if needed.
+- The checkout asks for a name and an email on every ticket (Ticket Tailor:
+  **Settings > Checkout form > Attendee questions**), so a ticket bought for
+  someone else is matched to that person, not the buyer. The script reads the
+  attendee question with "email" in its wording; without it, every ticket
+  carries the buyer's email.
+- To give an invited speaker a free ticket, use **Add new order** on the
+  event in Ticket Tailor with their email: they are ticked Registered like
+  anyone else.
 - **Publish event details** takes the passes (name, the ticket description
   as "Who it's for", price) and the checkout from Ticket Tailor. Hidden and
   locked ticket types are left out.

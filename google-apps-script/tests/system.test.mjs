@@ -1350,7 +1350,11 @@ test('Ticket Tailor tickets fill the Tickets tab, tick Registered, and give the 
     },
   );
   g.ticketTailor.tickets.push(
-    ticket('it_1', 'ADA@example.org', { full_name: 'Ada Lovelace', created_at: at(1) }),
+    // Bought by someone else for Ada: the email asked for each ticket wins over the order's
+    ticket('it_1', 'office@example.org', {
+      full_name: 'Ada Lovelace', created_at: at(1),
+      custom_questions: [{ question: "Attendee's email (speakers: the one from your abstract or invitation)", answer: ' ADA@example.org ' }],
+    }),
     ticket('it_2', 'grace@example.org', { full_name: '=Grace', status: 'voided', description: 'Industry', listed_price: 15050 }),
     ticket('it_3', 'old@example.org', { event_id: 'ev_1' }),
   );
