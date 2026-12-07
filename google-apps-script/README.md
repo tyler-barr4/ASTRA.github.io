@@ -235,9 +235,10 @@ Tick **Publish event details** on Start here after a change. It saves
 - **Abstract form Open** makes the Call for Abstracts form send for real.
   **Closed** replaces the form with a short "Submissions have closed" message.
 - **Registration status Open** shows the checkout on the Registration page:
-  Ticket Tailor's, when it is connected or its event page is the
-  **Checkout link**. Another ticket site's link shows a **Register now**
-  button instead, and its embed code shows its checkout. **Closed** takes the
+  Ticket Tailor's, when it is connected or the link from its embed code
+  (starting `https://www.tickettailor.com/checkout/`) is the **Checkout
+  link**. Any other link, like an event page, shows a **Register now** button
+  instead, and pasted embed code shows its checkout. **Closed** takes the
   checkout away.
 
 Anything left empty keeps what `src/data/editions/<year>.yaml` says, so the
@@ -265,7 +266,10 @@ whose date is in that year. Once the key below is saved:
 
 The website shows Ticket Tailor's checkout on the Registration page only
 while the Website tab says **Registration status: Open** and the event is
-published in Ticket Tailor.
+published in Ticket Tailor. The whole checkout (pass list, details, payment)
+sits on the page, the same as Ticket Tailor's own embed code for that event.
+While the event is still a draft, its passes and prices are published but
+the checkout is not, and **Publish event details** says so.
 
 ### The Ticket Tailor key (once)
 

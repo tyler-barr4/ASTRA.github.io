@@ -1333,14 +1333,14 @@ test('Ticket Tailor tickets fill the Tickets tab, tick Registered, and give the 
 
   const at = (day) => Math.floor(Date.UTC(2027, 2, day, 15) / 1000);
   const ticket = (id, email, extra = {}) => ({
-    object: 'issued_ticket', id, event_id: 'ev_9', created_at: at(2), status: 'valid', email, full_name: 'Someone', first_name: 'Some', last_name: 'One',
+    object: 'issued_ticket', id, event_id: 'ev_9616508', created_at: at(2), status: 'valid', email, full_name: 'Someone', first_name: 'Some', last_name: 'One',
     description: 'Students and Faculty', listed_price: 0, listed_currency: { code: 'usd' }, order_id: 'or_' + id, ...extra,
   });
   g.ticketTailor.events.push(
     { object: 'event', id: 'ev_1', name: 'ASTRA Workshop 2026', start: { date: '2026-10-08', unix: 1791460800 }, url: 'https://www.tickettailor.com/events/astraworkshop/1', currency: 'usd', ticket_types: [] },
     {
-      object: 'event', id: 'ev_9', name: 'ASTRA Workshop 2027', start: { date: '2027-10-07', unix: 1822995900 }, currency: 'usd',
-      url: 'https://www.tickettailor.com/events/astraworkshop/2572305',
+      object: 'event', id: 'ev_9616508', name: 'ASTRA Workshop 2027', start: { date: '2027-10-07', unix: 1822995900 }, currency: 'usd',
+      status: 'published', chk: '7050d3c9', url: 'https://www.tickettailor.com/events/astraworkshop/2572305',
       ticket_types: [
         { name: 'Industry', price: 15000, status: 'on_sale', sort_order: 3, description: 'For industry professionals.' },
         { name: 'Students and Faculty', price: 0, status: 'on_sale', sort_order: 1, description: 'For currently enrolled students and academic faculty.' },
@@ -1404,8 +1404,21 @@ test('Ticket Tailor tickets fill the Tickets tab, tick Registered, and give the 
     { name: 'Military and Government', who: 'Government staff and military', price: '$75' },
     { name: 'Industry', who: 'Industry professionals', price: '$150' },
   ]);
-  assert.equal(details.registration.checkout_link, 'https://www.tickettailor.com/events/astraworkshop/2572305');
+  assert.equal(details.registration.checkout_link, 'https://www.tickettailor.com/checkout/new-session/id/9616508/chk/7050d3c9/');
   assert.equal(details.registration.notice_detail, 'Choose your pass, then register through the checkout below.');
+
+  // A draft event gives its passes but no checkout, and the organizers are told why
+  g.ticketTailor.events[1].status = 'draft';
+  assert.match(tick(g, 'Publish event details'), /Registration: open\. The Ticket Tailor event is not on sale yet/);
+  const draft = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.equal(draft.registration.passes.length, 3);
+  assert.equal(draft.registration.checkout_link, undefined);
+  assert.equal(draft.registration.notice_detail, 'The checkout will appear on this page shortly.');
+
+  // An event page pasted as the Checkout link shows a Register now button, not the checkout on the page
+  web.set(settingRow(web, 'Checkout link'), 2, 'https://www.tickettailor.com/events/astraworkshop/2572305');
+  tick(g, 'Publish event details');
+  assert.equal(JSON.parse(g.github.text('src/data/details/2027.json')).registration.notice_detail, 'Choose your pass, then select Register now below.');
 });
 
 test('a Sheet from before Ticket Tailor gets the Tickets tab and the new price names', () => {
@@ -1422,6 +1435,6 @@ test('a Sheet from before Ticket Tailor gets the Tickets tab and the new price n
   assert.equal(web.get(settingRow(web, 'Students and Faculty price'), 2), '$20', 'the price typed there stays');
   assert.equal(settingRow(web, 'Student price'), 0);
   assert.ok(settingRow(web, 'Military and Government price') > 0);
-  assert.match(web.get(settingRow(web, 'Checkout link'), 3), /^The Ticket Tailor event page/);
+  assert.match(web.get(settingRow(web, 'Checkout link'), 3), /^Leave empty once Ticket Tailor is connected/);
   assert.match(g.tab('Registrations').get(1, 1), /^Tickets bought on the website/);
 });

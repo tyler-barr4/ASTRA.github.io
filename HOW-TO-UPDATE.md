@@ -189,16 +189,17 @@ Every ticket bought there shows up in the Sheet's **Tickets** tab within a few
 minutes, and speakers and presenters with a ticket are ticked **Registered**.
 Set **Closed** and publish again to take the checkout away.
 
-Without the key, paste the Ticket Tailor event page address (like
-`https://www.tickettailor.com/events/astraworkshop/123456`) into **Checkout
-link** and fill in the prices: the checkout still appears on the page. Another
-ticket site's address shows a **Register now** button instead, and its embed
-code shows its checkout.
+Without the key, take the checkout link from Ticket Tailor's embed code
+(**Promote > Website embed code**, pick the event under **Event or store**,
+**Update widget**, then copy the address in `data-url`, which starts
+`https://www.tickettailor.com/checkout/`) into **Checkout link** and fill in
+the prices: the checkout still appears on the page. Any other address, like
+the event page, shows a **Register now** button instead.
 
 **By hand:** in `src/data/editions/2027.yaml`, fill in each pass's `price`
 (in quotes, like `"$25"` or `"Free"`; empty shows "To be announced"), update
 `status`, `notice`, `notice_detail` and `rates_note`, and add the Ticket
-Tailor event page as `checkout_link:` under `registration:`. Once the Sheet
+Tailor checkout link (as above) as `checkout_link:` under `registration:`. Once the Sheet
 has published event details, the Sheet decides instead.
 
 Once the checkout is in, the first question at the bottom of the page changes

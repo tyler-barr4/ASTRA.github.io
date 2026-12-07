@@ -60,10 +60,11 @@ export function logoOf(file) {
 
 /* ---- Small helpers ----------------------------------------------------------- */
 const text = (value) => (value === undefined || value === null ? '' : String(value).trim());
-// A Ticket Tailor event page (or its buytickets.at short link) as the address its checkout widget needs
-const ticketTailorPage = (value) => {
-  const match = /^https?:\/\/(?:www\.)?(?:tickettailor\.com\/events|buytickets\.at)\/([\w-]+)\/(\d+)/i.exec(text(value));
-  return match ? `https://www.tickettailor.com/events/${match[1]}/${match[2]}/` : '';
+// A Ticket Tailor checkout link (from its embed code, or from the Sheet once Ticket Tailor is connected),
+// as the address its checkout widget needs. Other links, like an event page, show a Register now button.
+const ticketTailorCheckout = (value) => {
+  const match = /^https?:\/\/(?:www\.)?tickettailor\.com\/checkout\/(?:new-session|view-event)\/id\/(\d+)\/chk\/([\w-]+)/i.exec(text(value));
+  return match ? `https://www.tickettailor.com/checkout/new-session/id/${match[1]}/chk/${match[2]}/` : '';
 };
 const list = (value) => (Array.isArray(value) ? value : []);
 
@@ -302,7 +303,7 @@ function readEdition(path, source) {
       checkoutEmbed: sheet.registration ? text(sheetReg.checkout_embed) : text(registration.checkout_embed),
       checkoutLink: sheet.registration ? text(sheetReg.checkout_link) : text(registration.checkout_link),
       // Shows Ticket Tailor's checkout on the Registration page itself
-      ticketTailor: ticketTailorPage(sheet.registration ? sheetReg.checkout_link : registration.checkout_link),
+      ticketTailor: ticketTailorCheckout(sheet.registration ? sheetReg.checkout_link : registration.checkout_link),
     },
 
     programPublished: Boolean(published),

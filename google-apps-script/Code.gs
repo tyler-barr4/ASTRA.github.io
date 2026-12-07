@@ -2254,7 +2254,7 @@ function websiteRows_(year) {
     ['Students and Faculty price', 'price', 'Like $25 or Free. Leave the prices empty once Ticket Tailor is connected: the passes and prices then come from there. Empty without it shows "To be announced".', 'Free'],
     ['Military and Government price', 'price', '', '$75'],
     ['Industry price', 'price', '', '$150'],
-    ['Checkout link', 'text', 'The Ticket Tailor event page, like https://www.tickettailor.com/events/astraworkshop/123456. The Registration page then shows its checkout on the page itself. Leave it empty once Ticket Tailor is connected: the event is found by its year. Another ticket site\'s link shows a Register button instead.', 'https://www.tickettailor.com/events/astraworkshop/123456'],
+    ['Checkout link', 'text', 'Leave empty once Ticket Tailor is connected: the published event\'s checkout then appears on the Registration page by itself. Without the connection, paste the link from Ticket Tailor\'s embed code (Promote > Website embed code, pick the event), which starts https://www.tickettailor.com/checkout/. Any other link, like an event page, shows a Register now button instead.', 'https://www.tickettailor.com/checkout/new-session/id/123456/chk/ab12cd/'],
     ['Sponsorship', 'section', '', ''],
     ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".', 'https://drive.google.com/file/d/…/view'],
   ];
@@ -2436,8 +2436,8 @@ function websiteDetails_(ctx) {
     prices[match[1]] = typeof v[label] === 'number' ? '$' + v[label] : clean_(v[label], 60);
   });
   const isLink = /^https?:\/\/\S+$/i.test(checkout);
-  // A Ticket Tailor event page shows its checkout on the Registration page itself
-  const onPage = !isLink || TICKET_TAILOR_PAGE.test(checkout);
+  // A Ticket Tailor checkout link shows the checkout on the Registration page itself
+  const onPage = !isLink || TICKET_TAILOR_CHECKOUT.test(checkout);
   out.registration = {
     status: reg,
     notice: { 'Not yet open': 'Registration is not open yet.', Open: 'Registration is open.', Closed: 'Registration is closed.' }[reg],
@@ -2450,6 +2450,9 @@ function websiteDetails_(ctx) {
     prices: prices,
   };
   if (tt && tt.passes.length) out.registration.passes = tt.passes;
+  if (reg === 'Open' && tt && !tt.url && !clean_(v['Checkout link'], 20000)) {
+    ctx.detailsNote = 'The Ticket Tailor event is not on sale yet, so the Registration page shows no checkout. Publish it in Ticket Tailor, then publish event details again.';
+  }
   if (reg === 'Open' && checkout) {
     if (isLink) out.registration.checkout_link = checkout;
     else out.registration.checkout_embed = checkout;
@@ -2471,8 +2474,9 @@ function publishDetails_(ctx) {
   const changed = commitFiles_(token, files, '', 'Update the ' + ctx.year + ' event details');
   const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
   const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase() + '.';
-  if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary;
-  return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary;
+  const note = ctx.detailsNote ? ' ' + ctx.detailsNote : '';
+  if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary + note;
+  return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary + note;
 }
 
 // ---------------------------------------------------------------------------
@@ -2486,6 +2490,8 @@ function publishDetails_(ctx) {
 
 const TICKET_TAILOR_API = 'https://api.tickettailor.com';
 const TICKET_TAILOR_PAGE = /^https?:\/\/(www\.)?(tickettailor\.com\/events|buytickets\.at)\/[\w-]+\/\d+/i;
+// The checkout itself (what Ticket Tailor's embed code uses), shown in full on the Registration page
+const TICKET_TAILOR_CHECKOUT = /^https?:\/\/(www\.)?tickettailor\.com\/checkout\/(new-session|view-event)\/id\/(\d+)\/chk\/([\w-]+)/i;
 const TICKET_PAGE_SIZE = 100;
 // Tickets tab: [key, header, width, note, example]
 const TICKET_COLUMNS = [
@@ -2659,7 +2665,9 @@ function ticketTailorEvent_(ctx) {
   if (!key) return null;
   let event;
   try {
-    event = ticketEvents_(ctx, key)[0];
+    // The event on sale, or else the first one this year (a draft still gives its passes)
+    const events = ticketEvents_(ctx, key);
+    event = events.filter((one) => one.status === 'published')[0] || events[0];
   } catch (error) {
     console.error('Ticket Tailor for the website: ' + (error.stack || error));
     return null;
@@ -2674,7 +2682,17 @@ function ticketTailorEvent_(ctx) {
       price: Number(type.price) > 0 ? money_(Number(type.price), event.currency) : 'Free',
     }))
     .filter((pass) => pass.name);
-  return { url: TICKET_TAILOR_PAGE.test(String(event.url)) ? clean_(event.url, 500) : '', passes: passes };
+  const page = TICKET_TAILOR_PAGE.test(String(event.url)) ? clean_(event.url, 500) : '';
+  return { url: event.status === 'published' ? ticketTailorCheckout_(event) || page : '', passes: passes };
+}
+
+// The event's checkout link, as in Ticket Tailor's embed code
+function ticketTailorCheckout_(event) {
+  const id = /(\d+)$/.exec(String(event.id || ''));
+  const chk = String(event.chk || '');
+  if (id && /^[\w-]+$/.test(chk)) return 'https://www.tickettailor.com/checkout/new-session/id/' + id[1] + '/chk/' + chk + '/';
+  const match = TICKET_TAILOR_CHECKOUT.exec(String(event.checkout_url || ''));
+  return match ? 'https://www.tickettailor.com/checkout/new-session/id/' + match[3] + '/chk/' + match[4] + '/' : '';
 }
 
 // ---------------------------------------------------------------------------
