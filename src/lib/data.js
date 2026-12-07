@@ -60,6 +60,11 @@ export function logoOf(file) {
 
 /* ---- Small helpers ----------------------------------------------------------- */
 const text = (value) => (value === undefined || value === null ? '' : String(value).trim());
+// A Ticket Tailor event page (or its buytickets.at short link) as the address its checkout widget needs
+const ticketTailorPage = (value) => {
+  const match = /^https?:\/\/(?:www\.)?(?:tickettailor\.com\/events|buytickets\.at)\/([\w-]+)\/(\d+)/i.exec(text(value));
+  return match ? `https://www.tickettailor.com/events/${match[1]}/${match[2]}/` : '';
+};
 const list = (value) => (Array.isArray(value) ? value : []);
 
 export function initials(name) {
@@ -280,15 +285,24 @@ function readEdition(path, source) {
       status: pick(sheetReg.status, registration.status) || 'Not yet open',
       notice: pick(sheetReg.notice, registration.notice),
       noticeDetail: pick(sheetReg.notice_detail, registration.notice_detail),
-      passes: list(registration.passes).map((pass) => ({
-        name: text(pass.name),
-        who: text(pass.who),
-        price: pick(sheetReg.prices?.[text(pass.name)], pass.price) || 'To be announced',
-      })),
+      // Passes from Ticket Tailor (published from the Sheet) win; otherwise the .yaml list with the Sheet's prices
+      passes: list(sheetReg.passes).filter((pass) => text(pass?.name)).length > 0
+        ? list(sheetReg.passes).filter((pass) => text(pass?.name)).map((pass) => ({
+          name: text(pass.name),
+          who: text(pass.who),
+          price: text(pass.price) || 'To be announced',
+        }))
+        : list(registration.passes).map((pass) => ({
+          name: text(pass.name),
+          who: text(pass.who),
+          price: pick(sheetReg.prices?.[text(pass.name)], pass.price) || 'To be announced',
+        })),
       ratesNote: text(registration.rates_note),
       // The Sheet decides once it has been published, so closing registration there removes the checkout
       checkoutEmbed: sheet.registration ? text(sheetReg.checkout_embed) : text(registration.checkout_embed),
       checkoutLink: sheet.registration ? text(sheetReg.checkout_link) : text(registration.checkout_link),
+      // Shows Ticket Tailor's checkout on the Registration page itself
+      ticketTailor: ticketTailorPage(sheet.registration ? sheetReg.checkout_link : registration.checkout_link),
     },
 
     programPublished: Boolean(published),

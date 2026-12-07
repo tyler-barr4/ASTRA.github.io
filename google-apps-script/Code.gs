@@ -35,6 +35,7 @@ const TAB = {
   start: 'Start here',
   people: 'Participants',
   registrations: 'Registrations',
+  tickets: 'Tickets',
   emails: 'Emails',
   settings: 'Settings',
   program: 'Program',
@@ -170,7 +171,7 @@ const COLUMNS = [
   ['notes', 'Notes', 'decide', 220, 'For organizers only. Never emailed. Messages people add when they answer an invitation are added here.', 'Prefers Thursday'],
   ['status', 'Status', 'progress', 110, 'Submitted, Invited, Accepted, Complete, Declined or Not accepted. Set automatically.', AUTO],
   ['missing', 'Missing', 'progress', 250, 'What is still needed, when a decision email or invitation will go out, or that an invitation is waiting for an answer. Set automatically.', AUTO],
-  ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Registrations tab. You can also tick it yourself.', AUTO],
+  ['registered', 'Registered', 'progress', 95, 'Ticked automatically when their email appears in the Tickets tab (bought on the website) or the Registrations tab. You can also tick it yourself.', AUTO],
   ['inProgram', 'In program', 'progress', 200, 'Where they are in the Program tab, or "Not yet" for an accepted person who is not placed yet. Set automatically.', AUTO],
   ['headshot', 'Headshot', 'progress', 200, '', AUTO],
   ['bio', 'Bio', 'progress', 280, 'Their bio from the portal. You can edit it here.', AUTO],
@@ -619,7 +620,7 @@ function addCheckboxes_(ctx, row, keys) {
   });
 }
 
-// Every email address that appears anywhere in the Registrations tab
+// Every email address with a valid ticket in the Tickets tab, or anywhere in the Registrations tab
 function registeredEmails_(ctx) {
   if (ctx.registeredSet) return ctx.registeredSet;
   const set = {};
@@ -630,6 +631,20 @@ function registeredEmails_(ctx) {
         (String(value).match(EMAIL_ANYWHERE) || []).forEach((email) => { set[normEmail_(email)] = true; });
       });
     });
+  }
+  const tickets = ctx.book.getSheetByName(TAB.tickets);
+  if (tickets && tickets.getLastRow() > 1) {
+    const width = TICKET_COLUMNS.length;
+    const heads = tickets.getRange(1, 1, 1, width).getValues()[0].map(headerName_);
+    const email = heads.indexOf('Email');
+    const status = heads.indexOf('Status');
+    if (email !== -1) {
+      tickets.getRange(2, 1, tickets.getLastRow() - 1, width).getValues().forEach((line) => {
+        if (status !== -1 && String(line[status]).trim() === 'Cancelled') return;
+        const address = normEmail_(line[email]);
+        if (EMAIL_RE.test(address)) set[address] = true;
+      });
+    }
   }
   ctx.registeredSet = set;
   return set;
@@ -762,7 +777,7 @@ function emailVars_(ctx, row) {
   const deadline = clean_(ctx.setting('Upload deadline'));
   const role = ROLES[row.role];
   const todo = missingKeys_(row, ctx.setting).map((key) => {
-    if (key === 'registration') return '• Register for the workshop: ' + clean_(ctx.setting('Registration page'));
+    if (key === 'registration') return '• Register for the workshop with this email address, so we can match it to you: ' + clean_(ctx.setting('Registration page'));
     if (key === 'role') return '';
     if (key === 'bio') return '• A short bio (up to ' + Number(ctx.setting('Bio word limit') || 200) + ' words)';
     return '• ' + ITEMS[key].todo;
@@ -959,6 +974,7 @@ function runChecks() {
   try {
     const ctx = context_();
     addNewParts_(ctx);
+    syncTickets_(ctx); // new tickets mark people Registered in the same run
     if (!runPendingActions_(ctx)) checkAll_(ctx);
     refreshNames_(ctx);
     applyPicks_(ctx);
@@ -1029,6 +1045,7 @@ function onSheetEdit(e) {
 
 const ACTIONS = {
   'Check everything now': (ctx) => {
+    syncTickets_(ctx);
     const sent = checkAll_(ctx);
     return 'Done at ' + Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a') + (sent ? '. Emails sent: ' + sent : '. No emails were due.');
   },
@@ -1376,6 +1393,7 @@ function portalState_(ctx, row, withPhoto) {
       required: req.register,
       done: isTrue_(row.registered),
       url: clean_(ctx.setting('Registration page')),
+      email: normEmail_(row.email),
     },
     deadline: clean_(ctx.setting('Upload deadline')),
     chunkBytes: CHUNK_BYTES,
@@ -1627,6 +1645,12 @@ function addNewParts_(ctx) {
   if (!book.getSheetByName(TAB.guests)) buildGuestsTab_(book.insertSheet(TAB.guests, after(TAB.program)));
   if (!book.getSheetByName(TAB.website)) buildWebsiteTab_(book.insertSheet(TAB.website, after(TAB.guests)), ctx.year);
   if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.website)));
+  if (!book.getSheetByName(TAB.tickets)) {
+    const at = book.getSheets().map((sheet) => sheet.getName()).indexOf(TAB.registrations);
+    buildTicketsTab_(book.insertSheet(TAB.tickets, at === -1 ? book.getNumSheets() : at));
+  }
+  const registrations = book.getSheetByName(TAB.registrations);
+  if (registrations && String(registrations.getRange(1, 1).getValue()) === OLD_REGISTRATIONS_TEXT) registrations.getRange(1, 1).setValue(REGISTRATIONS_TEXT);
   // Tabs a newer version no longer uses go away while nobody has typed in them
   OLD_TABS.forEach((name) => {
     const old = book.getSheetByName(name);
@@ -1650,9 +1674,10 @@ function addNewParts_(ctx) {
 
   // The gray example lines under the headers, and the Example columns
   [[TAB.program, PROGRAM_COLUMNS], [TAB.guests, GUEST_COLUMNS], [TAB.recordings, RECORDING_COLUMNS],
-    [TAB.sponsors, SPONSOR_COLUMNS]].forEach((tab) => {
+    [TAB.sponsors, SPONSOR_COLUMNS], [TAB.tickets, TICKET_COLUMNS]].forEach((tab) => {
     refreshHeaders_(book.getSheetByName(tab[0]), tab[1], 4);
   });
+  updateWebsiteTab_(book.getSheetByName(TAB.website), ctx.year);
   exampleColumn_(book.getSheetByName(TAB.website), websiteRows_(ctx.year), 3);
   exampleColumn_(book.getSheetByName(TAB.settings), defaultSettings_(ctx.year), 3);
 
@@ -2226,10 +2251,10 @@ function websiteRows_(year) {
     ['Abstract word limit', 'number', 'Like 300. Leave empty for no limit.', '300'],
     ['Registration', 'section', '', ''],
     ['Registration status', 'state', 'Open shows the checkout below on the Registration page.', 'Open'],
-    ['Student price', 'price', 'Like $25. Leave empty to show "To be announced".', '$25'],
-    ['Academic and Government price', 'price', '', '$90'],
+    ['Students and Faculty price', 'price', 'Like $25 or Free. Leave the prices empty once Ticket Tailor is connected: the passes and prices then come from there. Empty without it shows "To be announced".', 'Free'],
+    ['Military and Government price', 'price', '', '$75'],
     ['Industry price', 'price', '', '$150'],
-    ['Checkout link', 'text', 'The ticket site\'s page for this workshop. The Registration page then shows a Register button that opens it. You can paste the ticket site\'s embed code instead, to show the checkout on the page itself.', 'https://www.tickettailor.com/events/astraworkshop/123456'],
+    ['Checkout link', 'text', 'The Ticket Tailor event page, like https://www.tickettailor.com/events/astraworkshop/123456. The Registration page then shows its checkout on the page itself. Leave it empty once Ticket Tailor is connected: the event is found by its year. Another ticket site\'s link shows a Register button instead.', 'https://www.tickettailor.com/events/astraworkshop/123456'],
     ['Sponsorship', 'section', '', ''],
     ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".', 'https://drive.google.com/file/d/…/view'],
   ];
@@ -2253,6 +2278,29 @@ function exampleColumn_(sheet, lines, exampleAt) {
   sheet.getRange(2, 4, labels.length - 1, 1).setFontStyle('italic').setFontColor('#6B6B6B').setWrap(true).setVerticalAlignment('top');
   sheet.getRange(1, 4).setFontWeight('bold').setFontColor('#0A1B45').setBackground('#E8ECF4');
   sheet.setColumnWidth(4, 300);
+}
+
+// Website tab rows an earlier version named differently: [old, new]
+const OLD_WEBSITE_LABELS = [
+  ['Student price', 'Students and Faculty price'],
+  ['Academic and Government price', 'Military and Government price'],
+];
+
+// Renames rows an earlier version named differently, and brings the "What it changes" notes up to date
+function updateWebsiteTab_(sheet, year) {
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const values = sheet.getRange(1, 1, sheet.getLastRow(), 3).getValues();
+  const labels = values.map((line) => String(line[0]).trim());
+  const lines = websiteRows_(year);
+  values.forEach((line, i) => {
+    const renamed = OLD_WEBSITE_LABELS.find((pair) => pair[0] === labels[i]);
+    if (renamed && labels.indexOf(renamed[1]) === -1) {
+      sheet.getRange(i + 1, 1).setValue(renamed[1]);
+      labels[i] = renamed[1];
+    }
+    const want = lines.find((item) => item[0] === labels[i]);
+    if (i > 0 && want && want[1] !== 'section' && want[2] && String(line[2]) !== want[2]) sheet.getRange(i + 1, 3).setValue(want[2]);
+  });
 }
 
 function buildWebsiteTab_(sheet, year) {
@@ -2379,7 +2427,8 @@ function websiteDetails_(ctx) {
   if (words > 0) out.abstracts.word_limit = String(Math.round(words));
 
   const reg = state('Registration status');
-  const checkout = clean_(v['Checkout link'], 20000);
+  const tt = ticketTailorEvent_(ctx);
+  const checkout = clean_(v['Checkout link'], 20000) || (tt ? tt.url : '');
   const prices = {};
   Object.keys(v).forEach((label) => {
     const match = /^(.+) price$/.exec(label);
@@ -2387,17 +2436,20 @@ function websiteDetails_(ctx) {
     prices[match[1]] = typeof v[label] === 'number' ? '$' + v[label] : clean_(v[label], 60);
   });
   const isLink = /^https?:\/\/\S+$/i.test(checkout);
+  // A Ticket Tailor event page shows its checkout on the Registration page itself
+  const onPage = !isLink || TICKET_TAILOR_PAGE.test(checkout);
   out.registration = {
     status: reg,
     notice: { 'Not yet open': 'Registration is not open yet.', Open: 'Registration is open.', Closed: 'Registration is closed.' }[reg],
     notice_detail: reg === 'Open'
       ? (!checkout ? 'The checkout will appear on this page shortly.'
-        : isLink ? 'Choose your pass, then select Register now below.' : 'Choose your pass, then register through the checkout below.')
+        : onPage ? 'Choose your pass, then register through the checkout below.' : 'Choose your pass, then select Register now below.')
       : reg === 'Closed'
         ? 'Registration for ASTRA ' + ctx.year + ' has closed. Write to the organizers with any questions.'
         : (regOpens ? 'Opening date: ' + regOpens + '.' : 'The opening date and rates will be posted on this page.'),
     prices: prices,
   };
+  if (tt && tt.passes.length) out.registration.passes = tt.passes;
   if (reg === 'Open' && checkout) {
     if (isLink) out.registration.checkout_link = checkout;
     else out.registration.checkout_embed = checkout;
@@ -2421,6 +2473,208 @@ function publishDetails_(ctx) {
   const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase() + '.';
   if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary;
   return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary;
+}
+
+// ---------------------------------------------------------------------------
+//  Ticket Tailor: tickets bought on the website mark people Registered
+// ---------------------------------------------------------------------------
+// The key is made in Ticket Tailor (Settings > API, with "Event read-only" and "Order read-only",
+// and personal data shown) and saved by an organizer in Project Settings > Script properties as
+// TICKET_TAILOR_API_KEY, never in the Sheet. With it, every check copies this year's tickets into the
+// Tickets tab, and "Publish event details" takes the passes, prices and checkout from Ticket Tailor.
+// This year's event is the one whose start date is in the Sheet's year.
+
+const TICKET_TAILOR_API = 'https://api.tickettailor.com';
+const TICKET_TAILOR_PAGE = /^https?:\/\/(www\.)?(tickettailor\.com\/events|buytickets\.at)\/[\w-]+\/\d+/i;
+const TICKET_PAGE_SIZE = 100;
+// Tickets tab: [key, header, width, note, example]
+const TICKET_COLUMNS = [
+  ['bought', 'Bought', 150, 'Filled in from Ticket Tailor every few minutes. Typing here changes nothing: the next check puts it back.', AUTO],
+  ['name', 'Name', 180, 'The ticket holder (the buyer, unless Ticket Tailor asks for each attendee).', AUTO],
+  ['email', 'Email', 230, 'Anyone here with a Valid ticket is ticked Registered in Participants, matched by email address.', AUTO],
+  ['ticket', 'Ticket', 200, '', AUTO],
+  ['price', 'Price', 80, '', AUTO],
+  ['status', 'Status', 100, 'Valid, or Cancelled once the ticket is voided or refunded in Ticket Tailor.', AUTO],
+  ['order', 'Order', 130, 'The order in Ticket Tailor (Orders page).', AUTO],
+  ['id', 'Ticket ID', 120, '', AUTO],
+];
+const TICKETS_CHECKED = 'Ticket Tailor';
+const TICKETS_WAITING = 'Not connected yet. Save the Ticket Tailor key as TICKET_TAILOR_API_KEY in the script\'s Project Settings > Script properties (see google-apps-script/README.md).';
+const OLD_REGISTRATIONS_TEXT = 'Paste your registration export from row 3 down (any columns). Anyone whose email address appears on this tab counts as registered.';
+const REGISTRATIONS_TEXT = 'Tickets bought on the website appear in the Tickets tab by themselves. For anyone who registered another way, paste their details here from row 3 down (any columns): anyone whose email address appears on this tab also counts as registered.';
+
+function buildTicketsTab_(sheet) {
+  headerRow_(sheet, TICKET_COLUMNS);
+  const width = TICKET_COLUMNS.length;
+  const rows = sheet.getMaxRows() - 1;
+  const at = (key) => TICKET_COLUMNS.findIndex((column) => column[0] === key) + 1;
+  sheet.setFrozenColumns(at('name'));
+  sheet.getRange(2, 1, rows, width).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  sheet.getRange(2, at('bought'), rows, 1).setNumberFormat('mmm d, yyyy h:mm am/pm');
+  sheet.getRange(2, at('price'), rows, 1).setNumberFormat('@'); // "$75" stays as written
+  const status = sheet.getRange(2, at('status'), rows, 1);
+  sheet.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Cancelled').setBackground('#F1F1F1').setFontColor('#6B6B6B').setRanges([status]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Valid').setBackground('#D3F2DC').setFontColor('#14622F').setRanges([status]).build(),
+  ]);
+  // Off to the side: when the tickets were last checked, or what went wrong
+  const checked = sheet.getRange(1, width + 2);
+  checked.setFontWeight('bold').setFontColor('#0A1B45').setBackground('#FDF0D5');
+  setHeader_(checked, TICKETS_CHECKED, AUTO);
+  sheet.setColumnWidth(width + 2, 360);
+  sheet.getRange(2, width + 2).setValue(TICKETS_WAITING).setWrap(true).setVerticalAlignment('top').setFontColor('#555555');
+}
+
+function ticketsSheet_(ctx) {
+  let sheet = ctx.book.getSheetByName(TAB.tickets);
+  if (!sheet) {
+    sheet = ctx.book.insertSheet(TAB.tickets, ctx.book.getNumSheets());
+    buildTicketsTab_(sheet);
+  }
+  return sheet;
+}
+
+// One request to the Ticket Tailor API. Its docs send the key alone; key: is the usual form of
+// Basic sign-in, tried when the first is turned down.
+function ticketTailor_(key, path) {
+  const get = (auth) => UrlFetchApp.fetch(TICKET_TAILOR_API + path, {
+    headers: { Authorization: 'Basic ' + Utilities.base64Encode(auth), Accept: 'application/json' },
+    muteHttpExceptions: true,
+  });
+  let response = get(key);
+  if (response.getResponseCode() === 401) response = get(key + ':');
+  const code = response.getResponseCode();
+  if (code === 401 || code === 403) {
+    throw UserError_('Ticket Tailor did not accept the key. Make a new one in Ticket Tailor > Settings > API with Event read-only and Order read-only ticked, and save it as TICKET_TAILOR_API_KEY.');
+  }
+  if (code >= 300) {
+    console.error('Ticket Tailor ' + path + ': ' + code + ' ' + response.getContentText().slice(0, 300));
+    throw UserError_('Ticket Tailor answered ' + code + '. The next check tries again.');
+  }
+  return JSON.parse(response.getContentText());
+}
+
+// Every page of a list (newest first, 100 at a time)
+function ticketTailorList_(key, path) {
+  const out = [];
+  let after = '';
+  for (let page = 0; page < 100; page += 1) {
+    const body = ticketTailor_(key, path + (path.indexOf('?') === -1 ? '?' : '&') + 'limit=' + TICKET_PAGE_SIZE + (after ? '&starting_after=' + encodeURIComponent(after) : ''));
+    const data = Array.isArray(body.data) ? body.data : [];
+    data.forEach((item) => out.push(item));
+    if (data.length < TICKET_PAGE_SIZE) break;
+    after = String(data[data.length - 1].id);
+  }
+  return out;
+}
+
+// The Ticket Tailor events that start in the Sheet's year, earliest first
+function ticketEvents_(ctx, key) {
+  if (!ctx.ticketEvents) {
+    ctx.ticketEvents = ticketTailorList_(key, '/v1/events')
+      .filter((event) => String(event.start && event.start.date).slice(0, 4) === String(ctx.year))
+      .sort((a, b) => Number(a.start.unix) - Number(b.start.unix));
+  }
+  return ctx.ticketEvents;
+}
+
+function money_(cents, currency) {
+  const code = String(currency || 'usd').toLowerCase();
+  const symbol = { usd: '$', gbp: '£', eur: '€' }[code] || code.toUpperCase() + ' ';
+  const amount = cents / 100;
+  return symbol + (amount % 1 === 0 ? String(amount) : amount.toFixed(2));
+}
+
+function ticketRow_(ticket) {
+  const cents = ticket.listed_price == null ? NaN : Number(ticket.listed_price);
+  const currency = ticket.listed_currency && ticket.listed_currency.code;
+  return [
+    new Date(Number(ticket.created_at) * 1000),
+    safe_(clean_(ticket.full_name || [ticket.first_name, ticket.last_name].filter(has_).join(' '), 200)),
+    safe_(normEmail_(clean_(ticket.email, 200))),
+    safe_(clean_(ticket.description, 200)),
+    isNaN(cents) ? '' : cents === 0 ? 'Free' : money_(cents, currency),
+    String(ticket.status) === 'voided' ? 'Cancelled' : 'Valid',
+    safe_(clean_(ticket.order_id, 60)),
+    safe_(clean_(ticket.id, 60)),
+  ];
+}
+
+// Rewrites the ticket rows when something changed. Returns true when it wrote.
+function writeTickets_(sheet, rows) {
+  const width = TICKET_COLUMNS.length;
+  const last = sheet.getLastRow();
+  const old = last > 1 ? sheet.getRange(2, 1, last - 1, width).getValues() : [];
+  while (old.length && !old[old.length - 1].some(has_)) old.pop();
+  const key = (line) => line.map((value) => (isDate_(value) ? value.getTime() : String(value))).join('\u0001');
+  if (old.length === rows.length && old.every((line, i) => key(line) === key(rows[i]))) return false;
+  if (old.length > rows.length) sheet.getRange(2 + rows.length, 1, old.length - rows.length, width).clearContent();
+  if (rows.length) sheet.getRange(2, 1, rows.length, width).setValues(rows);
+  return true;
+}
+
+// Copies this year's tickets into the Tickets tab (on every check). Returns what it found.
+function syncTickets_(ctx) {
+  const key = ctx.props.getProperty('TICKET_TAILOR_API_KEY');
+  if (!key) return '';
+  const sheet = ticketsSheet_(ctx);
+  const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
+  let message;
+  try {
+    const events = ticketEvents_(ctx, key);
+    const tickets = [];
+    events.forEach((event) => {
+      ticketTailorList_(key, '/v1/issued_tickets?event_id=' + encodeURIComponent(event.id)).forEach((ticket) => tickets.push(ticket));
+    });
+    tickets.sort((a, b) => Number(a.created_at) - Number(b.created_at) || String(a.id).localeCompare(String(b.id)));
+    const rows = tickets.map(ticketRow_);
+    writeTickets_(sheet, rows);
+    ctx.registeredSet = null;
+    const valid = rows.filter((row) => row[5] === 'Valid').length;
+    if (!events.length) {
+      message = 'Checked ' + when + '. Ticket Tailor has no event in ' + ctx.year + ' yet.';
+    } else if (rows.length && rows.every((row) => !has_(row[2]))) {
+      message = 'Checked ' + when + ', but Ticket Tailor hides the emails, so nobody can be matched. Make a new key with "Hide personal data from responses" unticked.';
+    } else {
+      message = 'Checked ' + when + '. ' + valid + ' valid ticket' + (valid === 1 ? '' : 's') + ' for ' + events.map((event) => clean_(event.name, 120)).join(', ') + '.';
+    }
+  } catch (error) {
+    if (!error.forPerson) console.error('Tickets: ' + (error.stack || error));
+    message = 'Problem at ' + when + ': ' + (error.forPerson ? error.message : 'Ticket Tailor could not be reached. The next check tries again.');
+  }
+  const cell = sheet.getRange(2, TICKET_COLUMNS.length + 2);
+  if (String(cell.getValue()) !== message) cell.setValue(message);
+  return message;
+}
+
+// "For currently enrolled students." becomes "Currently enrolled students"
+function whoFor_(text) {
+  const plain = clean_(text, 400).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^for\s+/i, '').replace(/\.$/, '');
+  return plain ? plain.charAt(0).toUpperCase() + plain.slice(1) : '';
+}
+
+// This year's Ticket Tailor event for the website: its page and the passes on sale, in order
+function ticketTailorEvent_(ctx) {
+  const key = ctx.props.getProperty('TICKET_TAILOR_API_KEY');
+  if (!key) return null;
+  let event;
+  try {
+    event = ticketEvents_(ctx, key)[0];
+  } catch (error) {
+    console.error('Ticket Tailor for the website: ' + (error.stack || error));
+    return null;
+  }
+  if (!event) return null;
+  const passes = (Array.isArray(event.ticket_types) ? event.ticket_types : [])
+    .filter((type) => ['hidden', 'admin_only', 'locked'].indexOf(String(type.status)) === -1)
+    .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+    .map((type) => ({
+      name: clean_(type.name, 120),
+      who: whoFor_(type.description),
+      price: Number(type.price) > 0 ? money_(Number(type.price), event.currency) : 'Free',
+    }))
+    .filter((pass) => pass.name);
+  return { url: TICKET_TAILOR_PAGE.test(String(event.url)) ? clean_(event.url, 500) : '', passes: passes };
 }
 
 // ---------------------------------------------------------------------------
@@ -2708,6 +2962,7 @@ function buildSheet_(book, year) {
   buildGuestsTab_(book.insertSheet(TAB.guests));
   buildWebsiteTab_(book.insertSheet(TAB.website), year);
   buildRecordingsTab_(book.insertSheet(TAB.recordings));
+  buildTicketsTab_(book.insertSheet(TAB.tickets));
   const registrations = book.insertSheet(TAB.registrations);
   buildSponsorsTab_(book.insertSheet(TAB.sponsors));
   const emails = book.insertSheet(TAB.emails);
@@ -2747,7 +3002,7 @@ function buildSheet_(book, year) {
   people.hideColumns(systemFrom, COLUMNS.length - systemFrom + 1);
 
   // Registrations
-  registrations.getRange(1, 1).setValue('Paste your registration export from row 3 down (any columns). Anyone whose email address appears on this tab counts as registered.')
+  registrations.getRange(1, 1).setValue(REGISTRATIONS_TEXT)
     .setFontWeight('bold').setFontColor('#0A1B45');
   registrations.setColumnWidth(1, 260);
 
@@ -2779,12 +3034,14 @@ function buildSheet_(book, year) {
   buildStartTab_(first, year);
 }
 
+const START_STEP_5 = '5. Tickets bought on the Registration page appear in the Tickets tab by themselves, and anyone whose email is there is ticked Registered. For anyone who registered another way, paste their details into the Registrations tab.';
 const START_STEP_9 = '9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with what they would like to do and their message, and you get an email. Keep their Status up to date there.';
 // Steps an earlier version worded differently: [old, new]
 const OLD_STEPS = [
   ['8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and the Sponsor options tab (sponsorship levels and add-ons, with prices), then tick Publish event details.',
     '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.'],
   ['9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with the level and add-ons they picked, and you get an email. Keep their Status up to date there.', START_STEP_9],
+  ['5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.', START_STEP_5],
 ];
 const START_STEP_3 = '3. To invite a speaker, panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Invite. They get an email with a link to say yes or no, and you get an email with their answer. Add a personal line in Invitation note if you like. If someone already said yes, tick Accept instead.';
 
@@ -2795,7 +3052,7 @@ function startSteps_(year) {
     '2. To accept someone, make sure their Role is right, then tick Accept. To decline, tick Not accepted. The email goes out about 10 minutes later; untick before then to cancel.',
     START_STEP_3,
     '4. Accepted people get a private portal link. What they upload is renamed and saved in 02 Speakers > Talks, Posters, Panelists or Keynotes, in a folder with their name, like "Jane Smith - Slides.pdf". Fixing a name here renames their folder and files.',
-    '5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.',
+    START_STEP_5,
     '6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.',
     '7. Change the email wording in the Emails tab, and the deadline and options in Settings. The gray line under each column name, and the Example column, show what an entry looks like.',
     '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.',

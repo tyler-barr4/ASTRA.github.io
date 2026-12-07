@@ -69,12 +69,14 @@ registration:
   status: Not yet open
   notice: Registration is not open yet.
   notice_detail: The opening date and rates will be posted on this page.
+  # Once Ticket Tailor is connected to the Sheet, "Publish event details" puts its passes and prices
+  # on the Registration page instead of this list.
   passes:
-    - name: Student
-      who: Currently enrolled students
-      price: ""        # like "$25". Leave empty to show "To be announced".
-    - name: Academic and Government
-      who: Faculty, researchers and government staff
+    - name: Students and Faculty
+      who: Currently enrolled students and academic faculty
+      price: ""        # like "$25" or "Free". Leave empty to show "To be announced".
+    - name: Military and Government
+      who: Government staff and military
       price: ""
     - name: Industry
       who: Industry professionals

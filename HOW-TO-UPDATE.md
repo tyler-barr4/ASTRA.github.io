@@ -173,36 +173,33 @@ Also consider pointing the announcement bar to `/2027/call-for-abstracts/`.
 
 ## 6. Open registration
 
-**In the Sheet:** on the **Website** tab fill in the three prices, set
-**Registration status** to **Open** and paste the ticket page address into
-**Checkout link**, then tick **Publish event details**. The Registration page
-shows a **Register now** button that goes to the ticket page, and the
-announcement bar points to it. If the ticket site gives you embed code
-instead, paste that into **Checkout link** and the checkout appears on the
-page itself. Set **Closed** to take the button away.
+Tickets are sold with Ticket Tailor (box office "Astra Workshop"). Once its
+key is saved in the script (see "Ticket Tailor" in
+`google-apps-script/README.md`), the Sheet does the rest:
 
-**By hand:** in `src/data/editions/2027.yaml`:
+1. In Ticket Tailor, check the event's dates, passes and prices, then
+   **Publish** the event.
+2. In the Sheet's **Website** tab set **Registration status** to **Open**
+   (leave the prices and **Checkout link** empty), then tick **Publish event
+   details**. The Registration page shows the passes and prices from Ticket
+   Tailor, with its checkout on the page itself, in about two minutes.
+3. Point the announcement bar to `/2027/registration/` (section 3).
 
-1. Add the prices:
-   ```yaml
-       - name: Student
-         who: Currently enrolled students
-         price: "$25"
-   ```
-   Put prices in quotes. An empty price shows "To be announced".
-2. Update `status`, `notice`, `notice_detail` and `rates_note`.
-3. Create the checkout with the payment provider and copy its **embed code**
-   (the HTML snippet the provider gives you to put a checkout or "buy" button
-   on your own website). Paste it under `checkout_embed: |`, indented by four
-   spaces:
-   ```yaml
-     checkout_embed: |
-       <script async src="https://provider.example/checkout.js"></script>
-       <div class="provider-checkout" data-id="abc123"></div>
-   ```
-   Keep the `|` after `checkout_embed:`. While it is empty, the page shows
-   "Secure checkout appears here when registration opens".
-4. Point the announcement bar to `/2027/registration/` (section 3).
+Every ticket bought there shows up in the Sheet's **Tickets** tab within a few
+minutes, and speakers and presenters with a ticket are ticked **Registered**.
+Set **Closed** and publish again to take the checkout away.
+
+Without the key, paste the Ticket Tailor event page address (like
+`https://www.tickettailor.com/events/astraworkshop/123456`) into **Checkout
+link** and fill in the prices: the checkout still appears on the page. Another
+ticket site's address shows a **Register now** button instead, and its embed
+code shows its checkout.
+
+**By hand:** in `src/data/editions/2027.yaml`, fill in each pass's `price`
+(in quotes, like `"$25"` or `"Free"`; empty shows "To be announced"), update
+`status`, `notice`, `notice_detail` and `rates_note`, and add the Ticket
+Tailor event page as `checkout_link:` under `registration:`. Once the Sheet
+has published event details, the Sheet decides instead.
 
 Once the checkout is in, the first question at the bottom of the page changes
 from "When will registration open?" to "How do I register?" by itself. The

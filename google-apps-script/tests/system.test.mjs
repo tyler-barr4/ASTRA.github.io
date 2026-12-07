@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 import { makeGoogle } from './google.mjs';
 
 const ACTIONS = ['Check everything now', 'Send reminders now', 'Publish event details', 'Publish working program', 'Publish final program', 'Publish recordings and photos', 'Archive this year'];
-const TABS = ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Registrations', 'Sponsors', 'Emails', 'Settings', 'Names'];
+const TABS = ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Tickets', 'Registrations', 'Sponsors', 'Emails', 'Settings', 'Names'];
 const settingRow = (sheet, label) => sheet.cells.findIndex((line) => line[0] === label) + 1;
 
 function ready() {
@@ -76,7 +76,7 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   const website = g.tab('Website');
   assert.equal(website.get(1, 4), 'Example');
   assert.equal(website.get(settingRow(website, 'First day'), 4), 'October 7, 2027');
-  assert.equal(website.get(settingRow(website, 'Student price'), 4), '$25');
+  assert.equal(website.get(settingRow(website, 'Students and Faculty price'), 4), 'Free');
   assert.equal(website.get(settingRow(website, 'The workshop'), 4), '', 'no example on a section line');
   const settings = g.tab('Settings');
   assert.equal(settings.get(1, 4), 'Example');
@@ -89,6 +89,11 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   assert.equal(g.heads(g.tab('Program')).join('|'), 'Day|Day theme|Time|Kind|Title|Speakers|Add a speaker|Moderator|Room|Check');
   assert.equal(g.heads(g.tab('Guests')).join('|'), 'Name|Affiliation|Bio|Photo|Check');
   assert.equal(g.heads(g.tab('Recordings')).join('|'), 'Title|YouTube link|Check');
+  assert.equal(g.heads(g.tab('Tickets')).join('|'), 'Bought|Name|Email|Ticket|Price|Status|Order|Ticket ID||Ticket Tailor');
+  assert.equal(g.tab('Tickets').cells[0][2], 'Email\nautomatic');
+  assert.match(g.tab('Tickets').get(2, 10), /^Not connected yet\. Save the Ticket Tailor key as TICKET_TAILOR_API_KEY/);
+  assert.match(g.tab('Registrations').get(1, 1), /^Tickets bought on the website appear in the Tickets tab by themselves\./);
+  assert.match(steps[4], /^5\. Tickets bought on the Registration page appear in the Tickets tab by themselves/);
   assert.equal(g.tab('Website').get(settingRow(g.tab('Website'), 'Abstract form'), 2), 'Not yet open');
   const actions = g.tab('Start here').cells.filter((line) => line[1] === false).map((line) => line[0]);
   assert.deepEqual(actions, ACTIONS);
@@ -203,7 +208,7 @@ test('accepting waits 10 minutes, can be undone, then emails the portal link', (
   assert.match(email.body, /• A headshot/);
   assert.match(email.body, /• A short bio \(up to 200 words\)/);
   assert.match(email.body, /• Your slides/);
-  assert.match(email.body, /• Register for the workshop: https:\/\/astraworkshop\.org\/2027\/registration\//);
+  assert.match(email.body, /• Register for the workshop with this email address, so we can match it to you: https:\/\/astraworkshop\.org\/2027\/registration\//);
   assert.match(email.body, /as soon as you can/);
   row = g.people()[0];
   assert.match(email.body, new RegExp('https://astraworkshop.org/portal/#' + row.Token));
@@ -266,7 +271,7 @@ test('portal: talk speaker uploads everything, registers and gets one All set em
   assert.equal(view.firstName, 'Ada');
   assert.equal(view.role, 'Talk');
   assert.deepEqual(view.items.map((i) => [i.key, i.required, i.done]), [['headshot', true, false], ['bio', true, false], ['slides', true, false]]);
-  assert.deepEqual(view.registration, { required: true, done: false, url: 'https://astraworkshop.org/2027/registration/' });
+  assert.deepEqual(view.registration, { required: true, done: false, url: 'https://astraworkshop.org/2027/registration/', email: 'ada@example.org' });
   assert.equal(view.complete, false);
 
   // Bio: too long, then fine
@@ -1106,7 +1111,7 @@ test('Publish event details puts the Website tab on the ASTRA pages', () => {
   put('Abstract deadline', 'June 30, 2027');
   put('Abstract form', 'Open');
   put('Abstract word limit', 300);
-  put('Student price', 25);
+  put('Students and Faculty price', 25);
   put('Industry price', '$150');
   put('Checkout link', 'https://tickets.example.org/astra-2027');
   put('Sponsorship packet', 'https://drive.google.com/file/d/abc/view');
@@ -1132,7 +1137,7 @@ test('Publish event details puts the Website tab on the ASTRA pages', () => {
     open: true, status: 'Open', notice: 'The call for abstracts is open.', notice_detail: 'Send your abstract by June 30, 2027.', word_limit: '300',
     dates: [{ label: 'Call opens', date: 'March 1, 2027' }, { label: 'Deadline', date: 'June 30, 2027' }, { label: 'Decisions', date: 'To be announced' }],
   });
-  assert.deepEqual(details.registration.prices, { Student: '$25', Industry: '$150' });
+  assert.deepEqual(details.registration.prices, { 'Students and Faculty': '$25', Industry: '$150' });
   assert.equal(details.registration.checkout_link, undefined, 'no checkout until registration opens');
   assert.deepEqual(details.sponsorship, { packet: 'https://drive.google.com/file/d/abc/view' });
 
@@ -1310,4 +1315,113 @@ test('recordings and photos go to the past workshop page, also from the archived
   assert.deepEqual(after.photos, [{ file: 'photo-01.jpg', alt: 'Photo 1 from ASTRA 2027' }]);
   assert.equal(g.github.text('src/assets/photos/2027/photo-02.jpg'), null, 'removed photos leave the website');
   assert.equal(g.github.text('src/data/archive/2028.json'), null);
+});
+
+test('Ticket Tailor tickets fill the Tickets tab, tick Registered, and give the website its passes', () => {
+  const g = ready();
+  g.form(abstract());
+  g.edit('Participants', 2, 'Accept', true);
+  g.advance(11);
+  g.call('runChecks');
+  assert.match(g.people()[0].Missing, /Registration/);
+  const tickets = g.tab('Tickets');
+  const status = () => tickets.get(2, 10);
+
+  // Without the key nothing is asked of Ticket Tailor
+  assert.equal(g.ticketTailor.calls.length, 0);
+  assert.match(status(), /^Not connected yet/);
+
+  const at = (day) => Math.floor(Date.UTC(2027, 2, day, 15) / 1000);
+  const ticket = (id, email, extra = {}) => ({
+    object: 'issued_ticket', id, event_id: 'ev_9', created_at: at(2), status: 'valid', email, full_name: 'Someone', first_name: 'Some', last_name: 'One',
+    description: 'Students and Faculty', listed_price: 0, listed_currency: { code: 'usd' }, order_id: 'or_' + id, ...extra,
+  });
+  g.ticketTailor.events.push(
+    { object: 'event', id: 'ev_1', name: 'ASTRA Workshop 2026', start: { date: '2026-10-08', unix: 1791460800 }, url: 'https://www.tickettailor.com/events/astraworkshop/1', currency: 'usd', ticket_types: [] },
+    {
+      object: 'event', id: 'ev_9', name: 'ASTRA Workshop 2027', start: { date: '2027-10-07', unix: 1822995900 }, currency: 'usd',
+      url: 'https://www.tickettailor.com/events/astraworkshop/2572305',
+      ticket_types: [
+        { name: 'Industry', price: 15000, status: 'on_sale', sort_order: 3, description: 'For industry professionals.' },
+        { name: 'Students and Faculty', price: 0, status: 'on_sale', sort_order: 1, description: 'For currently enrolled students and academic faculty.' },
+        { name: 'Military and Government', price: 7500, status: 'on_sale', sort_order: 2, description: 'For government staff and military.' },
+        { name: 'Organizer comp', price: 0, status: 'hidden', sort_order: 4, description: '' },
+      ],
+    },
+  );
+  g.ticketTailor.tickets.push(
+    ticket('it_1', 'ADA@example.org', { full_name: 'Ada Lovelace', created_at: at(1) }),
+    ticket('it_2', 'grace@example.org', { full_name: '=Grace', status: 'voided', description: 'Industry', listed_price: 15050 }),
+    ticket('it_3', 'old@example.org', { event_id: 'ev_1' }),
+  );
+  for (let n = 0; n < 105; n += 1) g.ticketTailor.tickets.push(ticket('it_f' + n, 'f' + n + '@example.org', { created_at: at(3) + n }));
+  g.props.TICKET_TAILOR_API_KEY = 'tt-key';
+  g.advance(5);
+  g.call('runChecks');
+
+  // Every 2027 ticket, oldest first, over two pages; the 2026 event's ticket is left out
+  const rows = g.people('Tickets').filter((row) => row.Email);
+  assert.equal(rows.length, 107);
+  assert.deepEqual([rows[0].Name, rows[0].Email, rows[0].Ticket, rows[0].Price, rows[0].Status, rows[0].Order, rows[0]['Ticket ID']],
+    ['Ada Lovelace', 'ada@example.org', 'Students and Faculty', 'Free', 'Valid', 'or_it_1', 'it_1']);
+  assert.equal(rows[0].Bought.getTime(), at(1) * 1000);
+  assert.deepEqual([rows[1].Name, rows[1].Price, rows[1].Status], ['=Grace', '$150.50', 'Cancelled']);
+  assert.ok(g.ticketTailor.calls.some((call) => /starting_after=/.test(call)), 'the second page is asked for');
+  assert.ok(!rows.some((row) => row.Email === 'old@example.org'));
+  assert.match(status(), /^Checked .*\. 106 valid tickets for ASTRA Workshop 2027\.$/);
+
+  // Ada's ticket ticks Registered in the same run; a cancelled ticket counts for nothing
+  let ada = g.people()[0];
+  assert.equal(ada.Registered, true);
+  assert.doesNotMatch(String(ada.Missing), /Registration/);
+  g.edit('Participants', 3, 'Name', 'Grace Hopper');
+  g.edit('Participants', 3, 'Email', 'grace@example.org');
+  assert.equal(g.people()[1].Registered, false);
+
+  // A refund that leaves fewer tickets clears the rows below
+  g.ticketTailor.tickets.splice(3, 105);
+  g.advance(5);
+  g.call('runChecks');
+  assert.equal(g.people('Tickets').filter((row) => row.Email).length, 2);
+  assert.match(status(), /1 valid ticket for ASTRA Workshop 2027\.$/);
+
+  // A key Ticket Tailor turns down is explained where the organizers look
+  g.props.TICKET_TAILOR_API_KEY = 'wrong';
+  g.advance(5);
+  g.call('runChecks');
+  assert.match(status(), /^Problem at .*: Ticket Tailor did not accept the key\./);
+  assert.equal(g.people('Tickets').filter((row) => row.Email).length, 2, 'the rows stay as they were');
+  g.props.TICKET_TAILOR_API_KEY = 'tt-key';
+
+  // The website gets the passes on sale, in Ticket Tailor's order, and the event's checkout
+  g.props.GITHUB_TOKEN = 'good-token';
+  const web = g.tab('Website');
+  web.set(settingRow(web, 'Registration status'), 2, 'Open');
+  assert.match(tick(g, 'Publish event details'), /Registration: open\.$/);
+  const details = JSON.parse(g.github.text('src/data/details/2027.json'));
+  assert.deepEqual(details.registration.passes, [
+    { name: 'Students and Faculty', who: 'Currently enrolled students and academic faculty', price: 'Free' },
+    { name: 'Military and Government', who: 'Government staff and military', price: '$75' },
+    { name: 'Industry', who: 'Industry professionals', price: '$150' },
+  ]);
+  assert.equal(details.registration.checkout_link, 'https://www.tickettailor.com/events/astraworkshop/2572305');
+  assert.equal(details.registration.notice_detail, 'Choose your pass, then register through the checkout below.');
+});
+
+test('a Sheet from before Ticket Tailor gets the Tickets tab and the new price names', () => {
+  const g = ready();
+  const book = g.book();
+  book.deleteSheet(g.tab('Tickets'));
+  const web = g.tab('Website');
+  web.set(settingRow(web, 'Students and Faculty price'), 1, 'Student price');
+  web.set(settingRow(web, 'Military and Government price'), 1, 'Academic and Government price');
+  web.set(settingRow(web, 'Student price'), 2, '$20');
+  g.tab('Registrations').set(1, 1, 'Paste your registration export from row 3 down (any columns). Anyone whose email address appears on this tab counts as registered.');
+  g.call('runChecks');
+  assert.deepEqual(book.getSheets().map((s) => s.getName()), TABS);
+  assert.equal(web.get(settingRow(web, 'Students and Faculty price'), 2), '$20', 'the price typed there stays');
+  assert.equal(settingRow(web, 'Student price'), 0);
+  assert.ok(settingRow(web, 'Military and Government price') > 0);
+  assert.match(web.get(settingRow(web, 'Checkout link'), 3), /^The Ticket Tailor event page/);
+  assert.match(g.tab('Registrations').get(1, 1), /^Tickets bought on the website/);
 });

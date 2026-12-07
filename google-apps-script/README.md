@@ -19,8 +19,11 @@ workflow behind the website:
    `02 Speakers/<Talks|Posters|Panelists|Keynotes>/Jane Smith/`. Fixing a name
    in the Sheet renames the folder and files too. A second person with the same
    name gets their reference added, like `Jane Smith (A-2027-014)`.
-4. **Registration**: paste the checkout export into the Registrations tab.
-   Anyone whose email appears there is marked Registered.
+4. **Registration**: tickets bought on the website's Registration page
+   (Ticket Tailor) appear in the **Tickets** tab every few minutes, and
+   anyone whose email has a valid ticket is ticked Registered. See
+   [Ticket Tailor](#ticket-tailor). For anyone who registered another way,
+   paste their details into the Registrations tab.
 5. **Complete**: once someone has everything in, their Status turns green,
    the portal shows "You're all set" and they get an "All set" email.
 6. **Program**: the organizers build the schedule in the **Program** tab and
@@ -79,7 +82,8 @@ ASTRA Workshop/
 | Guests | People on the program who did not send an abstract (a dean, a sponsor) |
 | Website | Dates, venue, key dates, prices, checkout link, open or closed |
 | Recordings | YouTube links for the past workshop page |
-| Registrations | Paste the checkout export here |
+| Tickets | Every Ticket Tailor ticket for the year, filled in by itself; the far right column says when it last checked |
+| Registrations | Paste anyone who registered another way here |
 | Sponsors | One row per sponsorship request from the website, with a Status to keep up to date |
 | Emails, Settings | Wording and options |
 
@@ -218,7 +222,9 @@ The **Website** tab holds the details the ASTRA pages show: **First day** and
 **Last day**, **Venue**, **City**, the **Key dates**, the **Abstract form**
 (Not yet open, Open or Closed), **Abstract word limit**, **Registration
 status** (Not yet open, Open or Closed), the three prices, **Checkout link**
-and **Sponsorship packet** (a link to the PDF).
+and **Sponsorship packet** (a link to the PDF). Once Ticket Tailor is
+connected, leave the prices and Checkout link empty: the passes, prices and
+checkout come from this year's Ticket Tailor event.
 
 Tick **Publish event details** on Start here after a change. It saves
 `src/data/details/<year>.json` and the pages update in about two minutes:
@@ -228,13 +234,54 @@ Tick **Publish event details** on Start here after a change. It saves
   sentence; your own wording there is left alone).
 - **Abstract form Open** makes the Call for Abstracts form send for real.
   **Closed** replaces the form with a short "Submissions have closed" message.
-- **Registration status Open** with a **Checkout link** shows a **Register
-  now** button that goes to the ticket page. Paste embed code from the ticket
-  site instead of a link to show the checkout on the page itself. **Closed**
-  takes the button away.
+- **Registration status Open** shows the checkout on the Registration page:
+  Ticket Tailor's, when it is connected or its event page is the
+  **Checkout link**. Another ticket site's link shows a **Register now**
+  button instead, and its embed code shows its checkout. **Closed** takes the
+  checkout away.
 
 Anything left empty keeps what `src/data/editions/<year>.yaml` says, so the
 yaml file still works for things the tab does not cover.
+
+## Ticket Tailor
+
+Tickets are sold with [Ticket Tailor](https://app.tickettailor.com) (box
+office "Astra Workshop"). The script finds **this year's event by its start date**, so each year needs one event
+whose date is in that year. Once the key below is saved:
+
+- Every check (about every 5 minutes, or **Check everything now**) copies the
+  year's tickets into the **Tickets** tab: when, name, email, ticket, price,
+  Valid or Cancelled, order and ticket ID. The column on the far right says
+  when it last checked, or what went wrong.
+- Anyone in Participants whose email has a Valid ticket is ticked
+  **Registered**, which completes the registration step on their portal.
+  Matching is by email address, so the portal and the emails ask speakers to
+  register with the address they used. If someone used another address, add
+  it to the Registrations tab or tick Registered yourself. A cancelled ticket
+  does not untick Registered; untick it yourself if needed.
+- **Publish event details** takes the passes (name, the ticket description
+  as "Who it's for", price) and the checkout from Ticket Tailor. Hidden and
+  locked ticket types are left out.
+
+The website shows Ticket Tailor's checkout on the Registration page only
+while the Website tab says **Registration status: Open** and the event is
+published in Ticket Tailor.
+
+### The Ticket Tailor key (once)
+
+1. In Ticket Tailor open **Settings > API** (Box office settings, under
+   Manage) and click **Generate a new key**.
+2. **Name**: `ASTRA Sheet`. Tick **Event read-only** and **Order read-only**.
+   **Untick "Hide personal data from responses"**: the script needs the
+   names and emails to match people.
+3. **Generate key** and copy it.
+4. In the Apps Script editor, open **Project Settings** (the gear), click
+   **Add script property**, enter `TICKET_TAILOR_API_KEY` and paste the key
+   as the value. **Save script properties**.
+
+Within five minutes the Tickets tab's right-hand column says "Checked …". If
+it says the key was not accepted, make a new key the same way and replace the
+value.
 
 ## Sponsors
 

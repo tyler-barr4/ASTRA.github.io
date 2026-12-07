@@ -4,8 +4,9 @@
    1. Title + status notice      "registration" in the data file
    2. Passes                     "passes" in the data file (an empty price shows "To be announced")
    3. How registration works
-   4. Checkout                   the Sheet's "Checkout link" (a link shows a Register button, embed
-                                 code shows the checkout itself), once registration is Open
+   4. Checkout                   the Sheet's "Checkout link", once registration is Open: a Ticket
+                                 Tailor event page shows its checkout here, as does embed code; any
+                                 other link shows a Register button
    5. Questions
    ============================================================================= */
 import Page from '../../layouts/Page.astro';
@@ -16,8 +17,12 @@ export function getStaticPaths() {
   return [{ params: { year: String(upcoming.year) } }];
 }
 const reg = upcoming.registration;
-// Embed code puts the checkout on this page; a plain link sends people to the ticket site
-const linkOnly = !reg.checkoutEmbed && Boolean(reg.checkoutLink);
+// Ticket Tailor or embed code puts the checkout on this page; another link sends people to the ticket site
+const onPage = Boolean(reg.ticketTailor || reg.checkoutEmbed);
+const linkOnly = !onPage && Boolean(reg.checkoutLink);
+// "Currently enrolled students" reads "currently enrolled students" mid-sentence ("NASA staff" stays)
+const midSentence = (words) => (/^[A-Z][a-z]/.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words);
+const passGuide = reg.passes.filter((pass) => pass.name && pass.who).map((pass) => `${pass.name} passes are for ${midSentence(pass.who)}.`).join(' ');
 const closed = reg.status === 'Closed';
 const isOpen = reg.status === 'Open';
 ---
@@ -74,7 +79,20 @@ const isOpen = reg.status === 'Open';
       </ol>
 
       <!-- 4. Checkout -->
-      {reg.checkoutEmbed ? (
+      {reg.ticketTailor ? (
+        <div class="checkout-card" style="margin-top: clamp(32px, 4vw, 52px);">
+          <div class="checkout-head">
+            <strong class="h3">Choose your pass</strong>
+            <p class="small muted">Speaking or presenting? Use the email address from your abstract or invitation, so your registration is matched to you.</p>
+          </div>
+          <div class="tt-widget">
+            <div class="tt-widget-fallback">
+              <a class="btn btn-navy" href={reg.ticketTailor} rel="noopener">Open the secure ticket page <Icon name="external" /></a>
+            </div>
+            <script is:inline src="https://cdn.tickettailor.com/js/widgets/min/widget.js" data-url={`${reg.ticketTailor}?ref=website_widget`} data-type="inline" data-inline-minimal="true" data-inline-show-logo="false" data-inline-bg-fill="true" data-inline-inherit-ref-from-url-param="" data-inline-ref="website_widget"></script>
+          </div>
+        </div>
+      ) : reg.checkoutEmbed ? (
         <div class="checkout" style="margin-top: clamp(32px, 4vw, 52px);" set:html={reg.checkoutEmbed} />
       ) : linkOnly ? (
         <div class="register-cta" style="margin-top: clamp(32px, 4vw, 52px);">
@@ -101,7 +119,7 @@ const isOpen = reg.status === 'Open';
         <h2 class="statement" id="faq-title">Before you register.</h2>
       </div>
       <div class="faq">
-        {reg.checkoutEmbed || linkOnly ? (
+        {onPage || linkOnly ? (
           <details>
             <summary>How do I register?</summary>
             <div class="answer"><p>{linkOnly ? 'Select Register now above, then choose your pass on the ticket page and pay there.' : 'Choose your pass in the checkout above and pay there.'} A confirmation is sent to your email.</p></div>
@@ -119,7 +137,11 @@ const isOpen = reg.status === 'Open';
         )}
         <details>
           <summary>Which pass should I choose?</summary>
-          <div class="answer"><p>Student passes are for currently enrolled students. Academic and Government passes are for faculty, researchers and government staff. Industry passes are for industry professionals. If you are not sure, ask the organizers.</p></div>
+          <div class="answer"><p>{passGuide} If you are not sure, ask the organizers.</p></div>
+        </details>
+        <details>
+          <summary>I am speaking or presenting. How do I register?</summary>
+          <div class="answer"><p>Register on this page like everyone else, using the email address from your abstract or invitation. Your speaker portal then shows your registration a few minutes later. If you used a different address, write to the organizers and they will match it for you.</p></div>
         </details>
         <details>
           <summary>Who can I ask about registration?</summary>

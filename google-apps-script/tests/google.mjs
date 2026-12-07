@@ -194,6 +194,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
       return chainable(this);
     }
     setNote(note) { this.sheet.notes[this.r + ',' + this.c] = note; return chainable(this); }
+    clearContent() { return this.setValue(''); }
   }
   class Book {
     constructor(name) {
@@ -326,9 +327,29 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     }
     return response(404, {}, '{"message":"Not Found"}');
   };
+  // A small Ticket Tailor: events and issued tickets, newest first, 100 to a page
+  const ticketTailor = { key: 'tt-key', events: [], tickets: [], calls: [], fail: 0 };
+  const ticketTailorFetch = (url, options) => {
+    const auth = String(options.headers.Authorization || '');
+    const accepted = ['Basic ' + Buffer.from(ticketTailor.key).toString('base64'), 'Basic ' + Buffer.from(ticketTailor.key + ':').toString('base64')];
+    ticketTailor.calls.push(url.replace('https://api.tickettailor.com', ''));
+    if (accepted.indexOf(auth) === -1) return response(401, {}, '{"status":401,"message":"Unauthorized"}');
+    if (ticketTailor.fail) return response(ticketTailor.fail, {}, '{"message":"busy"}');
+    const u = new URL(url);
+    const limit = Number(u.searchParams.get('limit') || 100);
+    const after = u.searchParams.get('starting_after');
+    let list;
+    if (u.pathname === '/v1/events') list = ticketTailor.events.slice().reverse();
+    else if (u.pathname === '/v1/issued_tickets') {
+      list = ticketTailor.tickets.filter((t) => t.event_id === u.searchParams.get('event_id')).sort((a, b) => b.created_at - a.created_at);
+    } else return response(404, {}, '{"message":"Not found"}');
+    const from = after ? list.findIndex((item) => item.id === after) + 1 : 0;
+    return response(200, {}, JSON.stringify({ data: list.slice(from, from + limit), links: { next: null, previous: null } }));
+  };
   const UrlFetchApp = {
     fetch: (url, options) => {
       if (url.startsWith('https://api.github.com/')) return githubFetch(url, options);
+      if (url.startsWith('https://api.tickettailor.com/')) return ticketTailorFetch(url, options);
       if (url === 'https://api.resend.com/emails') {
         if (resend.fail) return response(resend.fail, {}, '{"message":"nope"}');
         if (options.headers.Authorization !== 'Bearer good-mail-key') return response(401, {}, '{"message":"API key is invalid"}');
@@ -440,7 +461,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
   const heads = (sheet) => (sheet.cells[0] || []).map((value) => String(value ?? '').split('\n')[0]);
 
   return {
-    clock, mail, resend, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews,
+    clock, mail, resend, props, triggers, root, ids, cache, run, book, tab, DriveApp, MailApp, github, previews, ticketTailor,
     Folder, File,
     call: (name, ...args) => context[name](...args),
     advance: (minutes) => { clock.now += minutes * 60000; },

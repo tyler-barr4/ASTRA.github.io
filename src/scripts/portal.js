@@ -150,7 +150,9 @@ function start(root) {
         $('[data-register]', step).hidden = data.registration.done;
         $('[data-reg-note]', step).textContent = data.registration.done
           ? 'We found your registration. Thank you!'
-          : 'Registrations are checked regularly, so it can take a little while to show here.';
+          : data.registration.email
+            ? 'Register with ' + data.registration.email + ' so we can match it to you. It shows here a few minutes after you register.'
+            : 'Registrations are checked regularly, so it can take a little while to show here.';
         return;
       }
       const item = data.items.find((i) => i.key === key);
