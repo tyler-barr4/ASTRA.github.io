@@ -210,19 +210,19 @@ questions are in `src/pages/[year]/registration.astro` if they need new wording.
 
 ## 7. Sponsorship packet
 
-The sponsorship levels and add-ons, with prices, come from the **Sponsor
-options** tab of the year's Google Sheet: fill it in and tick **Publish event
-details**. The Sponsorship page then lists them and its form lets sponsors pick
-what they want (see "Sponsors" in `google-apps-script/README.md`). A packet
-link can go in the Sheet's Website tab too, or here:
+The Sponsorship page has no levels or prices: sponsors tick what they would
+like to do and write a message, and it lands in the Sponsors tab of the year's
+Google Sheet (see "Sponsors" in `google-apps-script/README.md`). To change the
+choices, edit `WAYS` near the top of `src/pages/sponsorship.astro`. If you make
+a sponsorship packet later, its link can go in the Sheet's Website tab, or here:
 
 1. Upload the PDF to `public/files/` (create the folder by typing
    `public/files/` before the file name when you upload).
 2. In `src/data/editions/2027.yaml`:
    ```yaml
    sponsorship:
-     status: Packages available
-     headline: Sponsorship packages for 2027 are available.
+     status: Open to sponsors
+     headline: Help make ASTRA 2027 possible.
      packet: /files/astra-2027-sponsorship.pdf
    ```
    A "Sponsorship Packet" button then appears on the Sponsorship page.

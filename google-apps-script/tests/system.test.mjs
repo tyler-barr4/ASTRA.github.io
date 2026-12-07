@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 import { makeGoogle } from './google.mjs';
 
 const ACTIONS = ['Check everything now', 'Send reminders now', 'Publish event details', 'Publish working program', 'Publish final program', 'Publish recordings and photos', 'Archive this year'];
-const TABS = ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Sponsor options', 'Recordings', 'Registrations', 'Sponsors', 'Emails', 'Settings', 'Names'];
+const TABS = ['Start here', 'Participants', 'Program', 'Guests', 'Website', 'Recordings', 'Registrations', 'Sponsors', 'Emails', 'Settings', 'Names'];
 const settingRow = (sheet, label) => sheet.cells.findIndex((line) => line[0] === label) + 1;
 
 function ready() {
@@ -63,15 +63,14 @@ test('setUp builds the Drive folders, the Sheet and the triggers', () => {
   const photos = y2027.folders().find((f) => f.name === '05 Conference Photos');
   assert.deepEqual(photos.folders().map((f) => f.name), ['Website picks']);
   assert.deepEqual(g.book().getSheets().map((s) => s.getName()), TABS);
-  assert.equal(g.heads(g.tab('Sponsor options')).join('|'), 'Type|Option|Price|What it includes');
-  assert.equal(g.heads(g.tab('Sponsors')).join('|'), 'Received|Organization|Contact|Email|Phone|Website|Level|Add-ons|Message|Status|Amount|Notes');
+  assert.equal(g.heads(g.tab('Sponsors')).join('|'), 'Received|Organization|Contact|Email|Interested in|Message|Status|Notes');
   // A gray example under each header that needs one, or "automatic" for what the script fills in
   const people = g.tab('Participants').cells[0];
   assert.equal(people[0], 'ID\nautomatic');
   assert.equal(people[g.heads(g.tab('Participants')).indexOf('Name')], 'Name\ne.g. Jane Smith');
   assert.equal(people[g.heads(g.tab('Participants')).indexOf('Accept')], 'Accept', 'a tick box needs no example');
   assert.equal(g.tab('Program').cells[0][2], 'Time\ne.g. 9:00 AM');
-  assert.equal(g.tab('Sponsor options').cells[0][1], 'Option\ne.g. Gold Sponsor');
+  assert.equal(g.tab('Sponsors').cells[0][4], 'Interested in\ne.g. Provide refreshments, Have an exhibit table');
   assert.equal(g.tab('Sponsors').cells[0][0], 'Received\nautomatic');
   // The Website and Settings tabs have an Example column instead
   const website = g.tab('Website');
@@ -681,10 +680,7 @@ const sponsor = (extra = {}) => ({
   organization: 'Orbital Co',
   name: 'Lee Park',
   email: 'Lee@Orbital.example',
-  phone: '+1 386 555 0100',
-  url: 'https://orbital.example',
-  level: 'Gold Sponsor',
-  addons: ['Coffee break', 'Lanyards'],
+  interests: ['Sponsor the workshop', 'Provide refreshments'],
   message: '=We would like a table near the door',
   ...extra,
 });
@@ -700,20 +696,17 @@ test('the sponsorship form fills a row of the Sponsors tab and thanks the sponso
   assert.equal(row.Organization, 'Orbital Co');
   assert.equal(row.Contact, 'Lee Park');
   assert.equal(row.Email, 'lee@orbital.example');
-  assert.equal(row.Phone, '+1 386 555 0100', 'kept as typed (Sheets hides the leading apostrophe that stops a formula)');
-  assert.equal(row.Website, 'https://orbital.example');
-  assert.equal(row.Level, 'Gold Sponsor');
-  assert.equal(row['Add-ons'], 'Coffee break, Lanyards', 'every ticked add-on');
+  assert.equal(row['Interested in'], 'Sponsor the workshop, Provide refreshments', 'every ticked box');
   assert.equal(row.Message, '=We would like a table near the door', 'kept as typed, not run as a formula');
   assert.equal(row.Status, 'New');
   const sent = g.mail.slice(before);
   const thanks = sent.find((m) => m.to === 'lee@orbital.example');
   assert.equal(thanks.subject, 'Thank you for your interest in sponsoring ASTRA 2027');
-  assert.match(thanks.body, /^Hi Lee,\n\nThank you for your interest in sponsoring ASTRA 2027\. We received your request for Orbital Co\.\n\nLevel: Gold Sponsor\nAdd-ons: Coffee break, Lanyards\n\nThe organizers will be in touch soon/);
+  assert.match(thanks.body, /^Hi Lee,\n\nThank you for your interest in sponsoring ASTRA 2027\. We received your request for Orbital Co\.\n\nInterested in: Sponsor the workshop, Provide refreshments\n\nThe organizers will be in touch soon/);
   const alert = sent.find((m) => m.subject === 'New sponsorship request from Orbital Co');
   assert.equal(alert.replyTo, 'lee@orbital.example');
-  assert.match(alert.body, /Lee Park \(lee@orbital\.example\), \+1 386 555 0100/);
-  assert.match(alert.body, /Level: Gold Sponsor\nAdd-ons: Coffee break, Lanyards/);
+  assert.match(alert.body, /^Lee Park \(lee@orbital\.example\)/);
+  assert.match(alert.body, /Interested in: Sponsor the workshop, Provide refreshments/);
   assert.match(alert.body, /Message:\n=We would like a table near the door/);
 
   // A double click is kept once
@@ -721,13 +714,12 @@ test('the sponsorship form fills a row of the Sponsors tab and thanks the sponso
   assert.equal(g.people('Sponsors').length, 1);
   // Nothing picked (or a page from before the choices): no empty lines in the email
   g.advance(20);
-  g.form(sponsor({ level: '', addons: [], message: '', phone: '', url: '' }));
+  g.form(sponsor({ interests: [], message: '' }));
   assert.equal(g.people('Sponsors').length, 2);
   assert.match(g.mail.at(-2).body, /request for Orbital Co\.\n\nThe organizers will be in touch/);
   // One add-on arrives as a single value
-  g.form(sponsor({ organization: 'Small Co', email: 'a@small.example', level: 'Not sure yet', addons: 'Lanyards' }));
-  assert.equal(g.people('Sponsors')[2]['Add-ons'], 'Lanyards');
-  assert.equal(g.people('Sponsors')[2].Level, 'Not sure yet');
+  g.form(sponsor({ organization: 'Small Co', email: 'a@small.example', interests: 'Have an exhibit table' }));
+  assert.equal(g.people('Sponsors')[2]['Interested in'], 'Have an exhibit table');
   // Missing details and spam
   assert.equal(g.form(sponsor({ organization: '' })).ok, false);
   assert.equal(g.form(sponsor({ email: 'not-an-email' })).ok, false);
@@ -735,10 +727,10 @@ test('the sponsorship form fills a row of the Sponsors tab and thanks the sponso
   assert.equal(g.people('Sponsors').length, 3);
   // An organizer's own columns and edits stay; a missing column comes back at the end
   const tab = g.tab('Sponsors');
-  tab.cells.forEach((line) => line.splice(g.heads(tab).indexOf('Phone'), 1));
+  tab.cells.forEach((line) => line.splice(g.heads(tab).indexOf('Interested in'), 1));
   g.form(sponsor({ organization: 'Third Co', email: 'c@third.example' }));
-  assert.equal(g.heads(tab).at(-1), 'Phone');
-  assert.equal(g.people('Sponsors')[3].Phone, '+1 386 555 0100');
+  assert.equal(g.heads(tab).at(-1), 'Interested in');
+  assert.equal(g.people('Sponsors')[3]['Interested in'], 'Sponsor the workshop, Provide refreshments');
   // An older Sheet without the tab gets it
   const book = g.book();
   book.sheets.splice(book.sheets.findIndex((s) => s.name === 'Sponsors'), 1);
@@ -870,7 +862,7 @@ test('the 2027 Sheet, made before these existed, gets the new tabs, columns and 
   const g = ready();
   g.form(abstract());
   const book = g.book();
-  ['Program', 'Guests', 'Website', 'Sponsor options', 'Recordings', 'Sponsors', 'Names'].forEach((name) => book.sheets.splice(book.sheets.findIndex((s) => s.name === name), 1));
+  ['Program', 'Guests', 'Website', 'Recordings', 'Sponsors', 'Names'].forEach((name) => book.sheets.splice(book.sheets.findIndex((s) => s.name === name), 1));
   // Participants as first made: no In program or Published slot column, no examples under the headers
   const people = g.tab('Participants');
   people.cells[0] = g.heads(people);
@@ -964,6 +956,32 @@ test('the 2027 Sheet, made before these existed, gets the new tabs, columns and 
   assert.equal(program.get(2, 9), 'Hall C');
 });
 
+test('a Sheet from the version with sponsorship levels loses them while they are unused', () => {
+  const g = ready();
+  const book = g.book();
+  // As that version made it: a Sponsor options tab, a Sponsors tab with levels, and its two steps
+  const options = book.insertSheet('Sponsor options', 5);
+  options.cells = [['Type\ne.g. Level', 'Option\ne.g. Gold Sponsor', 'Price\ne.g. $2,500', 'What it includes']];
+  const sponsors = g.tab('Sponsors');
+  sponsors.cells = [['Received\nautomatic', 'Organization', 'Contact', 'Email', 'Phone', 'Website', 'Level', 'Add-ons', 'Message', 'Status', 'Amount', 'Notes']];
+  const start = g.tab('Start here');
+  const step = (n) => start.cells.findIndex((line) => String((line || [])[0]).startsWith(n + '. '));
+  start.cells[step(8)][0] = '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and the Sponsor options tab (sponsorship levels and add-ons, with prices), then tick Publish event details.';
+  start.cells[step(9)][0] = '9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with the level and add-ons they picked, and you get an email. Keep their Status up to date there.';
+  g.call('runChecks');
+  assert.deepEqual(book.getSheets().map((s) => s.getName()), TABS);
+  assert.equal(g.heads(g.tab('Sponsors')).join('|'), 'Received|Organization|Contact|Email|Interested in|Message|Status|Notes');
+  assert.match(start.cells[step(8)][0], /and tick Publish event details\.$/);
+  assert.match(start.cells[step(9)][0], /with what they would like to do and their message/);
+  // Rows someone typed are never thrown away
+  const typed = book.insertSheet('Sponsor options', 5);
+  typed.cells = [['Type', 'Option'], ['Level', 'Gold']];
+  g.tab('Sponsors').cells[1] = ['', 'Typed Co'];
+  g.call('runChecks');
+  assert.ok(book.getSheetByName('Sponsor options'));
+  assert.equal(g.tab('Sponsors').cells[1][1], 'Typed Co');
+});
+
 // The website files Archive this year reads, as they are in this repository
 function seedWebsite(g, paths = ['src/data/editions/2027.yaml', 'src/data/site.yaml', 'src/data/templates/next-year.yaml']) {
   paths.forEach((path) => g.github.seed(path, fs.readFileSync(new URL('../../' + path, import.meta.url), 'utf8')));
@@ -980,9 +998,6 @@ test('Archive this year asks first, then starts next year in Drive, the Sheet an
   const settings = g.tab('Settings');
   settings.set(settingRow(settings, 'Send alerts to'), 2, 'team@example.org');
   settings.set(settingRow(settings, 'Upload deadline'), 2, 'September 15, 2027');
-  g.tab('Sponsor options').set(2, 1, 'Level');
-  g.tab('Sponsor options').set(2, 2, 'Gold Sponsor');
-  g.tab('Sponsor options').set(2, 3, '$2,500');
   const box = startRow(g, 'Archive this year');
   const press = () => { g.edit('Start here', box, 2, true); return oldStart.get(box, 4); };
 
@@ -1015,7 +1030,6 @@ test('Archive this year asks first, then starts next year in Drive, the Sheet an
   assert.equal(next.get(settingRow(next, 'Upload deadline'), 2), '', 'yearly settings start empty');
   assert.equal(next.get(settingRow(next, 'Registration page'), 2), 'https://astraworkshop.org/2028/registration/');
   assert.equal(g.tab('Emails').get(2, 2), 'Thanks for your abstract, {first name}', 'email wording carries over');
-  assert.deepEqual(g.tab('Sponsor options').cells[1].slice(0, 3), ['Level', 'Gold Sponsor', '$2,500'], 'sponsor options carry over');
   assert.equal(g.tab('Participants').getLastRow(), 1, 'no participants yet');
   assert.deepEqual(g.triggers.map((t) => t.handler).sort(), ['onSheetEdit', 'runChecks']);
   assert.equal(g.triggers.find((t) => t.handler === 'onSheetEdit').sheet, g.props.SHEET_ID);
@@ -1077,7 +1091,7 @@ test('Publish event details puts the Website tab on the ASTRA pages', () => {
   const put = (label, value) => web.set(settingRow(web, label), 2, value);
   g.props.GITHUB_TOKEN = 'good-token';
   // Untouched, it says everything is still to be announced
-  assert.match(tick(g, 'Publish event details'), /^Published at .*\. The ASTRA 2027 pages show it in about 2 minutes\. Dates: To be announced\. Call for abstracts: not yet open\. Registration: not yet open\. Sponsor options: none yet\.$/);
+  assert.match(tick(g, 'Publish event details'), /^Published at .*\. The ASTRA 2027 pages show it in about 2 minutes\. Dates: To be announced\. Call for abstracts: not yet open\. Registration: not yet open\.$/);
   let details = JSON.parse(g.github.text('src/data/details/2027.json'));
   assert.equal(details.stage, 'In planning');
   assert.equal(details.dates, undefined);
@@ -1096,11 +1110,7 @@ test('Publish event details puts the Website tab on the ASTRA pages', () => {
   put('Industry price', '$150');
   put('Checkout link', 'https://tickets.example.org/astra-2027');
   put('Sponsorship packet', 'https://drive.google.com/file/d/abc/view');
-  const options = g.tab('Sponsor options');
-  [['Level', 'Gold Sponsor', '$2,500', 'Logo on the website and an exhibit table'], ['Level', 'Silver Sponsor', '1000', ''],
-    ['', '', '', ''], ['Add-on', 'Coffee break', 'Ask us', 'Your name on the coffee table'], ['Add-on', 'Gold Sponsor', '', 'the same name twice is kept once']]
-    .forEach((line, i) => line.forEach((value, j) => options.set(i + 2, j + 1, value)));
-  assert.match(tick(g, 'Publish event details'), /Dates: October 7–8, 2027\. Call for abstracts: open\. Registration: not yet open\. Sponsor options: 3\.$/);
+  assert.match(tick(g, 'Publish event details'), /Dates: October 7–8, 2027\. Call for abstracts: open\. Registration: not yet open\.$/);
   assert.equal(g.github.commits.length, 2);
   assert.equal(g.github.commits[1].message, 'Update the 2027 event details');
   details = JSON.parse(g.github.text('src/data/details/2027.json'));
@@ -1124,17 +1134,10 @@ test('Publish event details puts the Website tab on the ASTRA pages', () => {
   });
   assert.deepEqual(details.registration.prices, { Student: '$25', Industry: '$150' });
   assert.equal(details.registration.checkout_link, undefined, 'no checkout until registration opens');
-  assert.deepEqual(details.sponsorship, {
-    packet: 'https://drive.google.com/file/d/abc/view',
-    options: [
-      { kind: 'level', name: 'Gold Sponsor', price: '$2,500', includes: 'Logo on the website and an exhibit table' },
-      { kind: 'level', name: 'Silver Sponsor', price: '$1000', includes: '' },
-      { kind: 'addon', name: 'Coffee break', price: 'Ask us', includes: 'Your name on the coffee table' },
-    ],
-  });
+  assert.deepEqual(details.sponsorship, { packet: 'https://drive.google.com/file/d/abc/view' });
 
   put('Registration status', 'Open');
-  assert.match(tick(g, 'Publish event details'), /Registration: open\. Sponsor options: 3\.$/);
+  assert.match(tick(g, 'Publish event details'), /Registration: open\.$/);
   details = JSON.parse(g.github.text('src/data/details/2027.json'));
   assert.equal(details.stage, 'Registration open');
   assert.equal(details.registration.checkout_link, 'https://tickets.example.org/astra-2027');

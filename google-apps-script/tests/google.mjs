@@ -210,6 +210,7 @@ export function makeGoogle(start = Date.UTC(2027, 2, 1, 15, 0, 0)) {
     getSheets() { return this.sheets.slice(); }
     getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
     insertSheet(name, index) { const s = new Sheet(name, this); this.sheets.splice(index === undefined ? this.sheets.length : index, 0, s); return s; }
+    deleteSheet(sheet) { this.sheets.splice(this.sheets.findIndex((s) => s.name === sheet.getName()), 1); }
     getNumSheets() { return this.sheets.length; }
     setSpreadsheetTimeZone() { return this; }
   }

@@ -78,7 +78,6 @@ ASTRA Workshop/
 | Program | The schedule for the Program page |
 | Guests | People on the program who did not send an abstract (a dean, a sponsor) |
 | Website | Dates, venue, key dates, prices, checkout link, open or closed |
-| Sponsor options | The sponsorship levels and add-ons, with prices, for the Sponsorship page |
 | Recordings | YouTube links for the past workshop page |
 | Registrations | Paste the checkout export here |
 | Sponsors | One row per sponsorship request from the website, with a Status to keep up to date |
@@ -237,31 +236,19 @@ Tick **Publish event details** on Start here after a change. It saves
 Anything left empty keeps what `src/data/editions/<year>.yaml` says, so the
 yaml file still works for things the tab does not cover.
 
-The same box also publishes the **Sponsor options** tab (see below).
-
 ## Sponsors
 
-**Sponsor options** lists what sponsors can choose. Each row is a **Type**
-(Level or Add-on), an **Option** name, an optional **Price** (like $2,500, or
-"Ask us") and **What it includes**. Put one item per line in What it includes
-(Alt+Enter, or Option+Enter on a Mac) to show them as a list. Tick **Publish
-event details** after a change.
+The form on the Sponsorship page has no levels or prices. Sponsors tick what
+they would like to do (sponsor the workshop, provide refreshments, have an
+exhibit table, something else; the list is `WAYS` in
+`src/pages/sponsorship.astro`) and write a message.
 
-Once there is at least one option, the Sponsorship page shows the levels and
-add-ons, and its form asks the sponsor to pick one level (or "Not sure yet")
-and any add-ons. The home page and the ASTRA 2027 page then say packages are
-available. With no options, the page keeps its simple inquiry form.
-
-Each request becomes a row in **Sponsors**: organization, contact, email,
-phone, website, level, add-ons and message, with **Status** New. The sponsor
+Each request becomes a row in the **Sponsors** tab: organization, contact,
+email, what they ticked and their message, with **Status** New. The sponsor
 gets the "Sponsorship received" email (wording in the Emails tab, with
 {organization} and {choices}), and "Send alerts to" gets an alert. Change the
-Status as things move along (In touch, Invoice sent, Paid, Not going ahead),
-and use Amount and Notes as you like. You can add a sponsor who wrote by email
-on a new row yourself.
-
-**Archive this year** starts next year's Sheet with the same sponsor options,
-ready to edit.
+Status as things move along (In touch, Confirmed, Not going ahead) and keep
+notes beside it. You can add a sponsor who wrote by email on a new row yourself.
 
 ## Recordings and photos
 

@@ -10,7 +10,6 @@
    Props
      name        which form this is, e.g. "Contact" (also the Google Sheet tab name)
      title       heading inside the box (optional)
-     titleId     id for that heading, to link to the form (optional)
      submit      text on the submit button
      subject     subject line of the email
      preview     true: the form only shows what it will ask for
@@ -25,7 +24,6 @@ import { site, contacts, contactEmails } from '../lib/data.js';
 interface Props {
   name: string;
   title?: string;
-  titleId?: string;
   submit: string;
   subject: string;
   preview?: boolean;
@@ -34,12 +32,12 @@ interface Props {
   sentText: string;
   previewText?: string;
 }
-const { name, title, titleId, submit, subject, preview = false, chip, sentTitle, sentText, previewText } = Astro.props;
+const { name, title, submit, subject, preview = false, chip, sentTitle, sentText, previewText } = Astro.props;
 const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 ---
 <div class="form-block" data-form-block>
   <div class="form-shell" data-form-shell>
-    {title && <h2 class="h2" id={titleId}>{title}</h2>}
+    {title && <h2 class="h2">{title}</h2>}
     <form
       class="form"
       novalidate

@@ -92,7 +92,7 @@ program:
   status: To be announced
 
 sponsorship:
-  status: Packages in preparation
-  headline: Sponsorship packages for 2027 are being prepared.
+  status: Open to sponsors
+  headline: Help make ASTRA 2027 possible.
   # Web address of a sponsorship packet (a PDF in public/files/ or a link), once there is one
   packet: ""

@@ -13,8 +13,8 @@
  *     has everything in, their Status turns Complete and they get an
  *     "All set" email.
  *   · Contact messages from the website land in their own tab. Sponsorship
- *     requests land in the Sponsors tab with the level and add-ons picked from
- *     the Sponsor options tab, and the sponsor gets a "we received it" email.
+ *     requests land in the Sponsors tab with what the sponsor would like to do
+ *     and their message, and the sponsor gets a "we received it" email.
  *
  * Setup and updating: google-apps-script/README.md in the website repository.
  */
@@ -42,7 +42,6 @@ const TAB = {
   website: 'Website',
   recordings: 'Recordings',
   names: 'Names',
-  sponsorOptions: 'Sponsor options',
   sponsors: 'Sponsors',
 };
 
@@ -253,7 +252,7 @@ const DEFAULT_EMAILS = [
     'Right after someone sends the sponsorship form on the website.'],
 ];
 const OLD_EMAIL_NAMES = { Invited: 'Welcome' };
-const EMAIL_HELP = 'Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}, {note} (the Invitation note) in the invitation, and {organization} and {choices} (the level and add-ons they picked) in the sponsorship email. Keep them spelled exactly like this.';
+const EMAIL_HELP = 'Words in {curly brackets} are filled in for each person: {first name} {name} {title} {id} {role} {part} {year} {portal link} {to do} {deadline} {registration page} {website}, {note} (the Invitation note) in the invitation, and {organization} and {choices} (what they ticked on the form) in the sponsorship email. Keep them spelled exactly like this.';
 
 // ---------------------------------------------------------------------------
 //  Web app: the website talks to these
@@ -1050,7 +1049,7 @@ function actionRows_(year) {
   return [
     ['Check everything now', 'Runs by itself every few minutes. Tick to run it right away.'],
     ['Send reminders now', 'Emails everyone accepted who still has something missing, and everyone invited who has not answered after a day (at most once a day each).'],
-    ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. Also puts the Sponsor options tab on the Sponsorship page. It shows there about 2 minutes later.'],
+    ['Publish event details', 'Puts the Website tab on the ASTRA ' + year + ' pages: dates, venue, key dates, prices, and whether the call for abstracts and registration are open. It shows there about 2 minutes later.'],
     ['Publish working program', 'Puts the Program tab on the website as the working program, marked as still changing, with speakers\' affiliations, photos and bios. It shows there about 2 minutes later.'],
     ['Publish final program', 'The same, marked as the final program. Tick again after any late change.'],
     ['Publish recordings and photos', 'After the workshop: puts the Recordings tab and the photos in 05 Conference Photos > Website picks on the ASTRA ' + year + ' past workshop page. Still works after archiving.'],
@@ -1222,47 +1221,24 @@ function receiveMessage_(ctx, form, p) {
 }
 
 // ---------------------------------------------------------------------------
-//  Sponsorship: what sponsors can pick (Sponsor options) and who asked (Sponsors)
+//  Sponsorship requests from the website (Sponsors tab)
 // ---------------------------------------------------------------------------
 
-const SPONSOR_KINDS = ['Level', 'Add-on'];
-const NOT_SURE = 'Not sure yet';
-
-// Sponsor options tab: [key, header, width, note, example]
-const SPONSOR_OPTION_COLUMNS = [
-  ['kind', 'Type', 110, 'Level or Add-on. On the Sponsorship page, a sponsor picks one level and any number of add-ons. Tick Publish event details on Start here to show changes on the website.', 'Level'],
-  ['name', 'Option', 220, 'The name sponsors see.', 'Gold Sponsor'],
-  ['price', 'Price', 120, 'Optional. Leave empty to show no price.', '$2,500'],
-  ['includes', 'What it includes', 520, 'Optional. Shown with the option on the Sponsorship page.', 'Logo on the website and program, an exhibit table and two registrations'],
-];
-
 // Sponsors tab: [key, header, width, note, example]
-const SPONSOR_STATUSES = ['New', 'In touch', 'Invoice sent', 'Paid', 'Not going ahead'];
+const SPONSOR_STATUSES = ['New', 'In touch', 'Confirmed', 'Not going ahead'];
 const SPONSOR_COLUMNS = [
   ['received', 'Received', 110, 'Set automatically when someone sends the form on the Sponsorship page. You can also add a sponsor yourself on a new row.', AUTO],
   ['organization', 'Organization', 200, '', 'Acme Space Systems'],
   ['name', 'Contact', 170, '', 'Jane Smith'],
   ['email', 'Email', 220, '', 'jane.smith@acmespace.com'],
-  ['phone', 'Phone', 140, 'Optional on the form.', '(386) 555-0142'],
-  ['url', 'Website', 200, 'Optional on the form.', 'https://acmespace.com'],
-  ['level', 'Level', 160, 'The level they picked on the form, or "' + NOT_SURE + '". You can change it.', 'Gold Sponsor'],
-  ['addons', 'Add-ons', 220, 'The add-ons they picked, separated by commas.', 'Coffee break, Lanyards'],
-  ['message', 'Message', 300, 'What they wrote on the form.', 'Can we bring a rover to show?'],
-  ['status', 'Status', 140, 'Starts as New. Change it as things move along: In touch, Invoice sent, Paid or Not going ahead.', 'In touch'],
-  ['amount', 'Amount', 110, 'Optional. What they agreed to pay.', '$2,500'],
-  ['notes', 'Notes', 260, 'For organizers only. Never emailed.', 'Logo received'],
+  ['interests', 'Interested in', 240, 'What they ticked on the form, separated by commas.', 'Provide refreshments, Have an exhibit table'],
+  ['message', 'Message', 320, 'What they wrote on the form.', 'We would like to bring a rover to show.'],
+  ['status', 'Status', 140, 'Starts as New. Change it as things move along: In touch, Confirmed or Not going ahead.', 'In touch'],
+  ['notes', 'Notes', 260, 'For organizers only. Never emailed.', 'Sending coffee for 150'],
 ];
-
-function buildSponsorOptionsTab_(sheet) {
-  headerRow_(sheet, SPONSOR_OPTION_COLUMNS);
-  const rows = sheet.getMaxRows() - 1;
-  sheet.getRange(2, 1, rows, SPONSOR_OPTION_COLUMNS.length).setVerticalAlignment('top').setWrap(true);
-  // Plain text, so Sheets keeps a price like "$2,500" or "Ask us" as typed
-  sheet.getRange(2, 3, rows, 1).setNumberFormat('@');
-  sheet.getRange(2, 1, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(SPONSOR_KINDS, true).setAllowInvalid(false)
-      .setHelpText('Pick Level or Add-on.').build());
-}
+// The Sponsors tab as first made, with levels and add-ons (rebuilt while it is still empty)
+const OLD_SPONSOR_HEADERS = ['Level', 'Add-ons', 'Amount'];
+const OLD_TABS = ['Sponsor options'];
 
 function buildSponsorsTab_(sheet) {
   headerRow_(sheet, SPONSOR_COLUMNS);
@@ -1271,39 +1247,17 @@ function buildSponsorsTab_(sheet) {
   sheet.setFrozenColumns(at('organization'));
   sheet.getRange(2, 1, rows, SPONSOR_COLUMNS.length).setVerticalAlignment('top').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
   sheet.getRange(2, at('received'), rows, 1).setNumberFormat('mmm d, yyyy');
-  sheet.getRange(2, at('phone'), rows, 1).setNumberFormat('@');
-  sheet.getRange(2, at('amount'), rows, 1).setNumberFormat('@');
   const status = sheet.getRange(2, at('status'), rows, 1);
   status.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SPONSOR_STATUSES, true).setAllowInvalid(true)
-    .setHelpText('New, In touch, Invoice sent, Paid or Not going ahead.').build());
+    .setHelpText('New, In touch, Confirmed or Not going ahead.').build());
   const rule = (text, background, color) => SpreadsheetApp.newConditionalFormatRule()
-    .whenTextEqualTo(text).setBackground(background).setFontColor(color).setBold(text === 'Paid').setRanges([status]).build();
+    .whenTextEqualTo(text).setBackground(background).setFontColor(color).setBold(text === 'Confirmed').setRanges([status]).build();
   sheet.setConditionalFormatRules([
     rule('New', '#FDF0D5', '#7A4B00'),
     rule('In touch', '#DDF3FD', '#0A4C78'),
-    rule('Invoice sent', '#E8ECF4', '#0A1B45'),
-    rule('Paid', '#D3F2DC', '#14622F'),
+    rule('Confirmed', '#D3F2DC', '#14622F'),
     rule('Not going ahead', '#F1F1F1', '#6B6B6B'),
   ]);
-}
-
-// The Sponsor options tab as [{ kind: 'level' | 'addon', name, price, includes }]
-function sponsorOptions_(ctx) {
-  const sheet = ctx.book.getSheetByName(TAB.sponsorOptions);
-  const list = [];
-  if (!sheet || sheet.getLastRow() < 2) return list;
-  sheet.getRange(2, 1, sheet.getLastRow() - 1, SPONSOR_OPTION_COLUMNS.length).getDisplayValues().forEach((line) => {
-    const name = clean_(line[1], 200);
-    if (!name || list.some((option) => option.name === name)) return;
-    const price = clean_(line[2], 60);
-    list.push({
-      kind: /^add/i.test(clean_(line[0])) ? 'addon' : 'level',
-      name: name,
-      price: /^\d[\d,]*(\.\d\d)?$/.test(price) ? '$' + price : price,
-      includes: clean_(line[3], 2000),
-    });
-  });
-  return list;
 }
 
 // The Sponsors tab (made if it is missing), with any column the script needs put back at the end
@@ -1333,9 +1287,8 @@ function receiveSponsor_(ctx, p, all) {
   const name = clean_(p.name, 200);
   const email = normEmail_(clean_(p.email, 200));
   if (!organization || !name || !EMAIL_RE.test(email)) throw UserError_('Please fill in your organization, name and email.');
-  const level = clean_(p.level, 200);
-  const addons = [].concat(all.addons || p.addons || [])
-    .map((value) => clean_(value, 200)).filter((value, i, list) => value && list.indexOf(value) === i).slice(0, 30);
+  const interests = [].concat(all.interests || p.interests || [])
+    .map((value) => clean_(value, 200)).filter((value, i, list) => value && list.indexOf(value) === i).slice(0, 20);
   const t = sponsorsSheet_(ctx);
 
   // The same request sent twice in a row (a double click) is kept once
@@ -1351,10 +1304,7 @@ function receiveSponsor_(ctx, p, all) {
     organization: organization,
     name: name,
     email: email,
-    phone: clean_(p.phone, 60),
-    url: clean_(p.url, 500),
-    level: level,
-    addons: addons.join(', '),
+    interests: interests.join(', '),
     message: clean_(p.message, 5000),
     status: 'New',
   };
@@ -1364,7 +1314,7 @@ function receiveSponsor_(ctx, p, all) {
   });
   t.sheet.getRange(Math.max(t.sheet.getLastRow(), 1) + 1, 1, 1, t.width).setValues([line]);
 
-  const choices = [level ? 'Level: ' + level : '', addons.length ? 'Add-ons: ' + addons.join(', ') : ''].filter(Boolean).join('\n');
+  const choices = interests.length ? 'Interested in: ' + interests.join(', ') : '';
   sendTemplate_(ctx, 'Sponsorship received', { email: email }, {
     'first name': firstName_(name),
     name: name,
@@ -1374,8 +1324,7 @@ function receiveSponsor_(ctx, p, all) {
     website: SITE,
   });
   const details = [
-    name + ' (' + email + ')' + (values.phone ? ', ' + values.phone : ''),
-    values.url ? 'Website: ' + values.url : '',
+    name + ' (' + email + ')',
     choices,
     values.message ? 'Message:\n' + values.message : '',
   ].filter(Boolean).join('\n\n');
@@ -1677,9 +1626,21 @@ function addNewParts_(ctx) {
   if (!book.getSheetByName(TAB.program)) buildProgramTab_(book.insertSheet(TAB.program, after(TAB.people)), book);
   if (!book.getSheetByName(TAB.guests)) buildGuestsTab_(book.insertSheet(TAB.guests, after(TAB.program)));
   if (!book.getSheetByName(TAB.website)) buildWebsiteTab_(book.insertSheet(TAB.website, after(TAB.guests)), ctx.year);
-  if (!book.getSheetByName(TAB.sponsorOptions)) buildSponsorOptionsTab_(book.insertSheet(TAB.sponsorOptions, after(TAB.website)));
-  if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.sponsorOptions)));
-  if (!book.getSheetByName(TAB.sponsors)) buildSponsorsTab_(book.insertSheet(TAB.sponsors, after(TAB.registrations)));
+  if (!book.getSheetByName(TAB.recordings)) buildRecordingsTab_(book.insertSheet(TAB.recordings, after(TAB.website)));
+  // Tabs a newer version no longer uses go away while nobody has typed in them
+  OLD_TABS.forEach((name) => {
+    const old = book.getSheetByName(name);
+    if (old && old.getLastRow() < 2) book.deleteSheet(old);
+  });
+  const sponsors = book.getSheetByName(TAB.sponsors);
+  if (sponsors && sponsors.getLastRow() < 2 && sponsors.getLastColumn() > 0
+    && sponsors.getRange(1, 1, 1, sponsors.getLastColumn()).getValues()[0].map(headerName_).some((header) => OLD_SPONSOR_HEADERS.indexOf(header) !== -1)) {
+    const at = book.getSheets().map((sheet) => sheet.getName()).indexOf(TAB.sponsors);
+    book.deleteSheet(sponsors);
+    buildSponsorsTab_(book.insertSheet(TAB.sponsors, at));
+  } else if (!sponsors) {
+    buildSponsorsTab_(book.insertSheet(TAB.sponsors, after(TAB.registrations)));
+  }
   const program = book.getSheetByName(TAB.program);
   const cols = programCols_(program);
   if (!cols.add && cols.speakers) {
@@ -1689,7 +1650,7 @@ function addNewParts_(ctx) {
 
   // The gray example lines under the headers, and the Example columns
   [[TAB.program, PROGRAM_COLUMNS], [TAB.guests, GUEST_COLUMNS], [TAB.recordings, RECORDING_COLUMNS],
-    [TAB.sponsorOptions, SPONSOR_OPTION_COLUMNS], [TAB.sponsors, SPONSOR_COLUMNS]].forEach((tab) => {
+    [TAB.sponsors, SPONSOR_COLUMNS]].forEach((tab) => {
     refreshHeaders_(book.getSheetByName(tab[0]), tab[1], 4);
   });
   exampleColumn_(book.getSheetByName(TAB.website), websiteRows_(ctx.year), 3);
@@ -1715,6 +1676,12 @@ function addNewParts_(ctx) {
       labels.splice(first, count, ...steps);
     }
   }
+  OLD_STEPS.forEach((step) => {
+    const at = labels.indexOf(step[0]);
+    if (at === -1) return;
+    start.getRange(at + 1, 1).setValue(step[1]);
+    labels[at] = step[1];
+  });
   const rows = actionRows_(ctx.year);
   const renamed = labels.indexOf('Update website');
   const working = rows.findIndex((action) => action[0] === 'Publish working program');
@@ -2263,7 +2230,7 @@ function websiteRows_(year) {
     ['Academic and Government price', 'price', '', '$90'],
     ['Industry price', 'price', '', '$150'],
     ['Checkout link', 'text', 'The ticket site\'s page for this workshop. The Registration page then shows a Register button that opens it. You can paste the ticket site\'s embed code instead, to show the checkout on the page itself.', 'https://www.tickettailor.com/events/astraworkshop/123456'],
-    ['Sponsorship', 'section', 'What sponsors can choose goes in the Sponsor options tab.', ''],
+    ['Sponsorship', 'section', '', ''],
     ['Sponsorship packet', 'text', 'Optional. A link to the packet, like a PDF in Drive shared with "Anyone with the link".', 'https://drive.google.com/file/d/…/view'],
   ];
 }
@@ -2436,10 +2403,7 @@ function websiteDetails_(ctx) {
     else out.registration.checkout_embed = checkout;
   }
   const packet = text('Sponsorship packet');
-  const options = sponsorOptions_(ctx);
-  if (packet || options.length) out.sponsorship = {};
-  if (packet) out.sponsorship.packet = packet;
-  if (options.length) out.sponsorship.options = options;
+  if (packet) out.sponsorship = { packet: packet };
 
   out.stage = reg === 'Open' ? 'Registration open' : call === 'Open' ? 'Call for abstracts open' : out.dates ? 'Dates announced' : 'In planning';
   return out;
@@ -2454,9 +2418,7 @@ function publishDetails_(ctx) {
   files['src/data/details/' + ctx.year + '.json'] = textBytes_(JSON.stringify(details, null, 2) + '\n');
   const changed = commitFiles_(token, files, '', 'Update the ' + ctx.year + ' event details');
   const when = Utilities.formatDate(ctx.now, ctx.tz, 'MMM d, h:mm a');
-  const offered = (details.sponsorship && details.sponsorship.options) || [];
-  const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase()
-    + '. Sponsor options: ' + (offered.length ? offered.length : 'none yet') + '.';
+  const summary = 'Dates: ' + (details.dates || TBA) + '. Call for abstracts: ' + details.abstracts.status.toLowerCase() + '. Registration: ' + details.registration.status.toLowerCase() + '.';
   if (!changed) return 'Checked at ' + when + '. The website already shows these details. ' + summary;
   return 'Published at ' + when + '. The ASTRA ' + ctx.year + ' pages show it in about 2 minutes. ' + summary;
 }
@@ -2670,13 +2632,6 @@ function carryOver_(from, to) {
   };
   copyTab(TAB.emails, () => true);
   copyTab(TAB.settings, (label) => YEARLY_SETTINGS.indexOf(label) === -1);
-  // Sponsorship levels and add-ons usually stay much the same: start from last year's
-  const options = from.getSheetByName(TAB.sponsorOptions);
-  const next = to.getSheetByName(TAB.sponsorOptions);
-  if (options && next && options.getLastRow() > 1 && next.getLastRow() < 2) {
-    const width = SPONSOR_OPTION_COLUMNS.length;
-    next.getRange(2, 1, options.getLastRow() - 1, width).setValues(options.getRange(2, 1, options.getLastRow() - 1, width).getValues());
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2752,7 +2707,6 @@ function buildSheet_(book, year) {
   const program = book.insertSheet(TAB.program);
   buildGuestsTab_(book.insertSheet(TAB.guests));
   buildWebsiteTab_(book.insertSheet(TAB.website), year);
-  buildSponsorOptionsTab_(book.insertSheet(TAB.sponsorOptions));
   buildRecordingsTab_(book.insertSheet(TAB.recordings));
   const registrations = book.insertSheet(TAB.registrations);
   buildSponsorsTab_(book.insertSheet(TAB.sponsors));
@@ -2825,6 +2779,13 @@ function buildSheet_(book, year) {
   buildStartTab_(first, year);
 }
 
+const START_STEP_9 = '9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with what they would like to do and their message, and you get an email. Keep their Status up to date there.';
+// Steps an earlier version worded differently: [old, new]
+const OLD_STEPS = [
+  ['8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and the Sponsor options tab (sponsorship levels and add-ons, with prices), then tick Publish event details.',
+    '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.'],
+  ['9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with the level and add-ons they picked, and you get an email. Keep their Status up to date there.', START_STEP_9],
+];
 const START_STEP_3 = '3. To invite a speaker, panelist or keynote, type their Name and Email in a new row of Participants, pick the Role and tick Invite. They get an email with a link to say yes or no, and you get an email with their answer. Add a personal line in Invitation note if you like. If someone already said yes, tick Accept instead.';
 
 // The numbered "How it works" lines on Start here
@@ -2837,8 +2798,8 @@ function startSteps_(year) {
     '5. Paste your registration export into the Registrations tab. Anyone whose email is there is marked Registered.',
     '6. Status turns green (Complete) once someone has everything in, and they get an "All set" email. The Missing column shows what is left.',
     '7. Change the email wording in the Emails tab, and the deadline and options in Settings. The gray line under each column name, and the Example column, show what an entry looks like.',
-    '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and the Sponsor options tab (sponsorship levels and add-ons, with prices), then tick Publish event details.',
-    '9. Sponsors who send the form on the Sponsorship page appear in the Sponsors tab with the level and add-ons they picked, and you get an email. Keep their Status up to date there.',
+    '8. Fill in the Website tab (dates, venue, key dates, whether abstracts and registration are open) and tick Publish event details.',
+    START_STEP_9,
     '10. Build the schedule in the Program tab, picking names in "Add a speaker". Add anyone not in Participants to the Guests tab first. Tick Publish working program to put it on the website while it may still change, and Publish final program once it is settled. The In program column of Participants shows who is not placed yet.',
     '11. After the workshop, add the YouTube links to the Recordings tab and the best photos to 05 Conference Photos > Website picks, then tick Archive this year (twice) to move ' + year + ' to Past Workshops and start ' + (year + 1) + ' with a new folder and Sheet.',
   ];
