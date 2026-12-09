@@ -170,10 +170,9 @@ const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replac
                     )}
                   </div>
                 )}
-                {(person.linkedin || person.email) && (
+                {person.linkedin && (
                   <footer class="cluster" style="gap: 8px 22px;">
-                    {person.linkedin && <a class="arrow-link" href={person.linkedin}>LinkedIn<span class="visually-hidden"> profile of {person.name}</span> <Icon name="external" /></a>}
-                    {person.email && <a class="text-link small" href={`mailto:${person.email}`} translate="no">{person.email}</a>}
+                    <a class="arrow-link" href={person.linkedin}>LinkedIn<span class="visually-hidden"> profile of {person.name}</span> <Icon name="external" /></a>
                   </footer>
                 )}
               </article>

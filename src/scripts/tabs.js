@@ -7,6 +7,7 @@
      do not support focusgroup yet get a small add-on that provides it.
    · Hidden panels use hidden="until-found", so the browser's find-in-page can
      still search them; when it finds text in a hidden panel, that tab opens.
+   · A link to a tab's name, like /past-workshops/2026/#recordings, opens that tab.
    ============================================================================= */
 
 if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
@@ -50,6 +51,16 @@ for (const tabs of document.querySelectorAll('[data-tabs]')) {
 
   buttons.forEach((button, index) => button.addEventListener('click', () => select(index)));
   panels.forEach((panel, index) => panel.addEventListener('beforematch', () => select(index)));
+
+  // "#recordings" opens the Recordings tab and brings the tab row into view
+  const openFromAddress = () => {
+    const index = buttons.findIndex((button) => button.dataset.panel === `panel-${decodeURIComponent(location.hash.slice(1))}`);
+    if (index < 0) return;
+    select(index);
+    list.scrollIntoView({ block: 'start' });
+  };
+  openFromAddress();
+  window.addEventListener('hashchange', openFromAddress);
 }
 
 for (const group of document.querySelectorAll('[data-days]')) {

@@ -2,15 +2,15 @@
 /* =============================================================================
    CONTACT
    1. Page header
-   2. Organizer contacts (site.yaml: organizers with an email) + message form
+   2. The workshop's email address (site.yaml: email) + message form
    ============================================================================= */
-import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import PageHead from '../components/PageHead.astro';
 import Icon from '../components/Icon.astro';
 import SiteForm from '../components/SiteForm.astro';
+import ContactCard from '../components/ContactCard.astro';
 import FieldError from '../components/FieldError.astro';
-import { site, contacts, hostNames, photoOf } from '../lib/data.js';
+import { site, hostNames } from '../lib/data.js';
 ---
 <Page title="Contact" description="Contact the organizers of the ASTRA Workshop about the workshop, abstracts, registration or sponsorship." current="contact">
   <!-- 1. Page header -->
@@ -26,21 +26,7 @@ import { site, contacts, hostNames, photoOf } from '../lib/data.js';
     <div class="container split">
       <div class="stack-lg">
         <h2 class="h2">Write to Us Directly</h2>
-        <ul class="people" style="grid-template-columns: 1fr;">
-          {contacts.map((person) => {
-            const photo = photoOf(person.photo);
-            return (
-              <li class="person">
-                <span class="avatar" aria-hidden="true">{photo ? <Image src={photo} alt="" width={56} densities={[1, 2]} loading="lazy" /> : person.initials}</span>
-                <span class="person-text">
-                  <strong translate="no">{person.name}</strong>
-                  <span>Workshop {person.role}{person.contactFor && ` · ${person.contactFor}`}</span>
-                  <a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <ContactCard about="The workshop, abstracts, registration, sponsorship, speakers and media" />
         <div class="side-card">
           <h3 class="h3">Find ASTRA</h3>
           <p class="small muted">Hosted by {hostNames} at {site.university}, {site.city}.</p>

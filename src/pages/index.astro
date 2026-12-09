@@ -168,6 +168,7 @@ const themeColors = ['#0A1B45', '#0AA5F5', '#F7A823', '#2B5FD9'];
             </div>
             <div class="cluster" style="gap: 14px 28px;">
               <a class="btn btn-bronze" href={latestPast.urls.home}>Visit the {latestPast.year} Archive <Icon name="arrow" class="arr" /></a>
+              {latestPast.recordings.length > 0 && <a class="arrow-link" href={`${latestPast.urls.home}#recordings`}>Watch the Recordings <Icon name="arrow" /></a>}
               <a class="arrow-link" href={link('past-workshops/')}>All Past Workshops <Icon name="arrow" /></a>
             </div>
             {latestPast.news.slice(0, 1).map((story) => (

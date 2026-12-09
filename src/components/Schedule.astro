@@ -4,6 +4,8 @@
    use hidden="until-found", so the browser's find-in-page still searches them
    and opens the right day (scripts/tabs.js keeps the buttons in step).
    A speaker's name links to their card when the page has one. */
+import Icon from './Icon.astro';
+
 interface Props {
   program: {
     timezone: string;
@@ -24,8 +26,11 @@ interface Props {
   };
   // Speaker cards on this page have the id "speaker-<id>"
   linkSpeakers?: boolean;
+  // Videos of whole days: a video with "day: 1" adds a link under Day 1's heading
+  recordings?: { day: number; url: string; title: string }[];
 }
-const { program, linkSpeakers = false } = Astro.props;
+const { program, linkSpeakers = false, recordings = [] } = Astro.props;
+const recordingOf = (dayNumber: number) => recordings.find((video) => video.day === dayNumber);
 const kindClass = (kind: string) => (kind === 'Keynote' ? 'kind kind-key' : 'kind');
 const many = program.days.length > 1;
 ---
@@ -48,6 +53,9 @@ const many = program.days.length > 1;
         <div class="stack" style="gap: 6px;">
           {day.theme ? <p class="label">{day.title}</p> : null}
           <h2 class="h2">{day.theme || day.title}</h2>
+          {recordingOf(index + 1) && (
+            <a class="arrow-link" href={recordingOf(index + 1)!.url} style="margin-top: 6px;">Watch the Day {index + 1} recording <Icon name="external" /></a>
+          )}
         </div>
         <ol class="agenda">
           {day.sessions.map((session) => (

@@ -30,7 +30,7 @@ The year pages are made from the data files, so adding `2028.yaml` adds the
 ## Where things are
 
 ```
-src/data/site.yaml          names, contacts, hosts, topics, announcement bar, forms
+src/data/site.yaml          names, workshop email, hosts, topics, announcement bar, forms
 src/data/editions/*.yaml    one file per workshop year
 src/data/program/           programs published from the yearly Google Sheet (not edited by hand)
 src/data/details/           event details published from the Sheet's Website tab (not edited by hand)

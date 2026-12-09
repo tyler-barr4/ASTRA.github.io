@@ -8,14 +8,14 @@
       (status and headline: "sponsorship" in the next workshop's data file)
    3. Past sponsors (archive colors): one group per past workshop
    ============================================================================= */
-import { Image } from 'astro:assets';
 import Page from '../layouts/Page.astro';
 import PageHead from '../components/PageHead.astro';
 import Icon from '../components/Icon.astro';
 import SiteForm from '../components/SiteForm.astro';
 import FieldError from '../components/FieldError.astro';
 import SponsorTiers from '../components/SponsorTiers.astro';
-import { upcoming, pastEditions, contacts, link, photoOf } from '../lib/data.js';
+import ContactCard from '../components/ContactCard.astro';
+import { upcoming, pastEditions, link } from '../lib/data.js';
 
 const withSponsors = pastEditions.filter((edition) => edition.sponsors.length > 0);
 const offer = upcoming.sponsorship;
@@ -47,17 +47,7 @@ const WAYS = [
         {offer.packet && (
           <a class="btn btn-outline" href={link(offer.packet)} style="align-self: flex-start;">Sponsorship Packet <Icon name="arrow" class="arr" /></a>
         )}
-        <ul class="people" style="grid-template-columns: 1fr;">
-          {contacts.map((person) => {
-            const photo = photoOf(person.photo);
-            return (
-              <li class="person">
-                <span class="avatar" aria-hidden="true">{photo ? <Image src={photo} alt="" width={56} densities={[1, 2]} loading="lazy" /> : person.initials}</span>
-                <span class="person-text"><strong translate="no">{person.name}</strong>{person.contactFor && <span>{person.contactFor}</span>}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></span>
-              </li>
-            );
-          })}
-        </ul>
+        <ContactCard about="Sponsorship, partnerships and exhibit tables" />
       </div>
 
       <div>

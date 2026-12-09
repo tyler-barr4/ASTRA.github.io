@@ -19,7 +19,7 @@ hand if needed. Anything left empty in the Sheet keeps what the .yaml file says.
 
 | File | What it holds |
 | --- | --- |
-| `src/data/site.yaml` | Things that stay the same every year: announcement bar, organizers and emails, hosting labs, topic areas, LinkedIn and YouTube links, forms |
+| `src/data/site.yaml` | Things that stay the same every year: announcement bar, the workshop email, organizers, hosting labs, topic areas, LinkedIn and YouTube links, forms |
 | `src/data/editions/2027.yaml` | The next workshop: dates, venue, call for abstracts, registration, sponsorship status |
 | `src/data/editions/2026.yaml` | The 2026 archive: program, speakers, panels, recordings, sponsors, photos |
 | `public/` | Images and files (event photos, speaker headshots, sponsor logos, PDFs) |
@@ -225,10 +225,14 @@ a sponsorship packet later, its link can go in the Sheet's Website tab, or here:
    ```
    A "Sponsorship Packet" button then appears on the Sponsorship page.
 
-## 8. Organizers, hosts and topics
+## 8. Workshop email, organizers, hosts and topics
 
 All in `src/data/site.yaml`.
 
+- **Workshop email:** `email:` (info@astraworkshop.org) is the one contact
+  address on the site: the Contact and Sponsorship pages, the footer, the
+  registration questions and the speaker portal all show it, and the forms
+  fall back to it. Change it in this one place.
 - **Organizers:** each has a `name` and `role`. These are optional:
   - `title`: the line under the name ("Assistant Professor of Aerospace
     Engineering · Director, XDLab").
@@ -239,10 +243,6 @@ All in `src/data/site.yaml`.
   - `linkedin`: the full LinkedIn address.
   - `bio`: one or more paragraphs, each starting with `- >-`. The first
     paragraph is always shown; the rest open with "Read full bio".
-  - `email`: everyone with an email is listed as a contact (Contact page,
-    Sponsorship page, footer), and the forms are addressed to them.
-  - `contact_for`: what to write to this person about, shown next to their
-    email ("Sponsorship, partnerships, speakers and media").
 - **Hosting labs:** `full_name`, `lead` ("Led by Dr. Di Wu"), `description`,
   `website`, `linkedin`, and `logo`, the file name of a logo in
   `src/assets/labs/`. Empty ones are left off the page. `hosts_intro` is the
@@ -253,8 +253,9 @@ All in `src/data/site.yaml`.
   page, each with a `name` and a list of `items`.
 - **Topic areas:** `topics:` is one per line. Used on the Call for Abstracts
   page.
-- **YouTube:** once the ASTRA channel exists, add its address to `youtube:`
-  and a YouTube link appears in the header and on the Contact page.
+- **YouTube:** `youtube:` holds the ASTRA channel address
+  (https://www.youtube.com/@AstraWorkshop). It shows as a YouTube link in the
+  header and on the Contact page.
 
 ## 9. Photos, headshots, recordings and sponsor logos
 
@@ -295,11 +296,18 @@ The id is the part of the video address after `watch?v=`
 
 ```yaml
 recordings:
-  - title: "Keynote: Developing the future of space"
+  - title: "Day 1 · Thursday, October 8, 2026"
     youtube: abc123XYZ
-  - title: "Panel 1: AI for space operations"
+    day: 1
+  - title: "Keynote: Developing the future of space"
     youtube: def456UVW
 ```
+
+`day:` is optional. Give it to a recording of a whole day, and that day of the
+program gets a "Watch the Day 1 recording" link. A title that starts with
+"Day 1" counts too, so recordings added through the Sheet's Recordings tab get
+the link when their title starts that way. Home links to the recordings once a
+past workshop has any.
 
 **News articles** (shown on the year's archive page, and the newest one on the
 Home page):

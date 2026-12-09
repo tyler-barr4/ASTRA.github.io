@@ -1,0 +1,23 @@
+---
+/* THE WORKSHOP'S EMAIL ADDRESS as a contact card (Contact and Sponsorship pages).
+   The address is "email:" in src/data/site.yaml.
+   Usage: <ContactCard about="Sponsorship and partnerships" /> */
+import Icon from './Icon.astro';
+import { contactEmail } from '../lib/data.js';
+
+interface Props {
+  // What to write about, shown under the name
+  about?: string;
+}
+const { about } = Astro.props;
+---
+<ul class="people" style="grid-template-columns: 1fr;">
+  <li class="person">
+    <span class="avatar" aria-hidden="true"><Icon name="mail" /></span>
+    <span class="person-text">
+      <strong>ASTRA Workshop Organizers</strong>
+      {about && <span>{about}</span>}
+      <a class="text-link" href={`mailto:${contactEmail}`} translate="no">{contactEmail}</a>
+    </span>
+  </li>
+</ul>

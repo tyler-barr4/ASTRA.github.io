@@ -19,7 +19,7 @@
      previewText sentence after submitting a preview
    ============================================================================= */
 import Icon from './Icon.astro';
-import { site, contacts, contactEmails } from '../lib/data.js';
+import { site, contactEmail } from '../lib/data.js';
 
 interface Props {
   name: string;
@@ -44,7 +44,7 @@ const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       data-form={name}
       data-mode={preview ? 'preview' : 'send'}
       data-endpoint={site.formsEndpoint}
-      data-mailto={contactEmails.join(',')}
+      data-mailto={contactEmail}
       data-subject={subject}
     >
       <p class="small muted">Fields marked <span class="req">*</span> are required.</p>
@@ -84,18 +84,14 @@ const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         <h3 class="h2" tabindex="-1">Your email app should now open.</h3>
         <p class="body">
           Your message is filled in and addressed to the organizers. Check it and press send.
-          If no email app opened, write to {contacts.map((person, index) => (
-            <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></>
-          ))}.
+          If no email app opened, write to <a class="text-link" href={`mailto:${contactEmail}`} translate="no">{contactEmail}</a>.
         </p>
         <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
       </div>
       <div class="success" role="alert" data-result="error" hidden style="background: #FDF2F1; border-color: #E8B4AF; border-top-color: var(--error);">
         <h3 class="h2" tabindex="-1">Your message could not be sent.</h3>
         <p class="body">
-          Please try again in a moment, or write to {contacts.map((person, index) => (
-            <>{index > 0 && (index === contacts.length - 1 ? ' or ' : ', ')}<a class="text-link" href={`mailto:${person.email}`} translate="no">{person.email}</a></>
-          ))}.
+          Please try again in a moment, or write to <a class="text-link" href={`mailto:${contactEmail}`} translate="no">{contactEmail}</a>.
         </p>
         <button class="btn btn-outline" type="button" data-again>Back to the Form</button>
       </div>

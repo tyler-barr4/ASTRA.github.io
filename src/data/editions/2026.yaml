@@ -263,12 +263,20 @@ panels:
 #  part after watch?v= in the video's address:
 #    - title: "Keynote: Developing the future of space"
 #      youtube: VIDEO_ID
+#  "day" (optional) is the program day the video covers: that day of the
+#  program then gets a "Watch the Day 1 recording" link.
 #  While the list is empty, the page shows "Recording coming soon" tiles.
+#  "recordings_note" is the sentence above the videos.
 # -----------------------------------------------------------------------------
 recordings_note: >-
-  Recordings from ASTRA 2026 are being prepared. They will be published on the
-  ASTRA YouTube channel and added to this page.
-recordings: []
+  Both days of ASTRA 2026, on the ASTRA YouTube channel.
+recordings:
+  - title: "Day 1 · Thursday, October 8, 2026"
+    youtube: QbX3qYD8-3o
+    day: 1
+  - title: "Day 2 · Friday, October 9, 2026"
+    youtube: gxz7wbEjWs0
+    day: 2
 
 # -----------------------------------------------------------------------------
 #  Sponsors, grouped. The Home page shows the first group. A sponsor can be

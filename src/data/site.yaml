@@ -2,7 +2,7 @@
 #  ASTRA Workshop · information shared by the whole site
 #
 #  Everything here stays the same from one workshop year to the next: names,
-#  contacts, hosts, topic areas and the announcement bar. Each workshop year
+#  the workshop email, hosts, topic areas and the announcement bar. Each workshop year
 #  has its own file in src/data/editions/ (for example 2027.yaml).
 #
 #  Edit text between the quotes or after the colon. Keep the indentation (the
@@ -38,6 +38,11 @@ announcement:
   bold: ASTRA 2027
   text: is in planning. Dates and venue to be announced.
   link: /2027/
+
+# The workshop's email address: the one contact shown on the Contact and
+# Sponsorship pages, in the footer and wherever the site says to write to the
+# organizers. The website's forms fall back to it too.
+email: info@astraworkshop.org
 
 # Social pages. Leave an address empty ("") to hide that link everywhere.
 linkedin: https://www.linkedin.com/showcase/astra-workshop-2026/
@@ -154,9 +159,8 @@ hosts:
 #  Organizing team (About page)
 #  "photo" is an image file in src/assets/people/. "bio" has one entry per
 #  paragraph; the first paragraph is always shown and the rest open with
-#  "Read full bio". People with an email address are also listed as contacts
-#  on the Contact and Sponsorship pages and in the footer, and the website's
-#  forms are addressed to them. "contact_for" says what to write to them about.
+#  "Read full bio". Visitors are pointed to the workshop's email address above,
+#  not to anyone's own address.
 # -----------------------------------------------------------------------------
 organizers:
   - name: Dr. Di Wu
@@ -243,8 +247,6 @@ organizers:
     title: Graduate Researcher · Outreach and Communications Coordinator, XDLab
     photo: kyah-adams.jpg
     linkedin: https://www.linkedin.com/in/kyah-adams/
-    email: adamsk31@my.erau.edu
-    contact_for: Sponsorship, partnerships, speakers and media
     bio:
       - >-
         Kyah Adams is a graduate researcher at Embry-Riddle Aeronautical
@@ -281,8 +283,6 @@ organizers:
     title: Undergraduate Researcher, XDLab
     photo: tyler-barr.jpg
     linkedin: https://www.linkedin.com/in/tbarr4/
-    email: barrt@my.erau.edu
-    contact_for: ""
     bio:
       - >-
         Tyler Barr is an undergraduate student at Embry-Riddle Aeronautical
@@ -309,7 +309,7 @@ organizers:
 #  "endpoint" is the web address of the Google Apps Script that saves each
 #  form entry to a Google Sheet (setup steps: google-apps-script/README.md).
 #  While it is empty, a completed form opens the visitor's email app with the
-#  message filled in and addressed to the contacts above.
+#  message filled in and addressed to the workshop's email address above.
 # -----------------------------------------------------------------------------
 forms:
   endpoint: "https://script.google.com/macros/s/AKfycbw58mHbbBIHuJqETGYqmauxKpWXk-Lc3v1VTLPB1MVQPBF-oN02vFN_18LMwgi4-Zee/exec"

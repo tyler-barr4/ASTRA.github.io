@@ -131,18 +131,17 @@ export const site = {
     title: text(person.title),
     photo: text(person.photo),
     linkedin: text(person.linkedin),
-    email: text(person.email),
-    contactFor: text(person.contact_for),
     bio: list(person.bio).map(text).filter(Boolean),
     initials: initials(person.name),
   })),
+  email: text(rawSite.email),
   formsEndpoint: text(rawSite.forms?.endpoint),
   analyticsToken: text(rawSite.analytics?.cloudflare_token),
 };
 
-// Organizers with an email address are the site's contacts.
-export const contacts = site.organizers.filter((person) => person.email);
-export const contactEmails = contacts.map((person) => person.email);
+// The workshop's email address: the one contact point everywhere on the site
+export const contactEmail = site.email;
+if (!contactEmail) fail('src/data/site.yaml', 'the workshop\'s "email:" address is missing.');
 
 // "XDLab and SRGE Lab"
 export const hostNames = joinNames(site.hosts.map((host) => host.name));
@@ -358,7 +357,15 @@ function readEdition(path, source) {
     })).filter((story) => story.title && story.url),
     recordingsNote: text(raw.recordings_note),
     recordings: list(list(media.recordings).length > 0 ? media.recordings : raw.recordings)
-      .map((video) => ({ title: text(video.title), youtube: text(video.youtube) })),
+      .map((video) => ({
+        title: text(video.title),
+        youtube: text(video.youtube),
+        // The program day it covers (1, 2 …), so that day of the program links to it.
+        // Without a day: number, a title starting "Day 1" counts as day 1.
+        day: Number(video.day) || Number((text(video.title).match(/^Day\s*(\d+)\b/i) || [])[1]) || 0,
+        url: `https://www.youtube.com/watch?v=${encodeURIComponent(text(video.youtube))}`,
+      }))
+      .filter((video) => video.youtube),
     sponsors: sponsorGroups(raw.sponsors),
 
     sponsorship: {
@@ -432,6 +439,7 @@ export function siteLabel(siteUrl) {
     url: siteUrl,
     logo: new URL(link('icon-192.png'), siteUrl).href,
     description: site.description,
+    email: site.email || undefined,
     sameAs: [site.linkedin, site.youtube].filter(Boolean),
   };
 }

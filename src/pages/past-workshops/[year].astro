@@ -111,7 +111,7 @@ const gallery = await Promise.all(edition.photos.map(async (photo) => ({
         <!-- Program -->
         <div role="tabpanel" id="panel-program" aria-labelledby="tab-program">
           {edition.program.days.length > 0
-            ? <Schedule program={edition.program} />
+            ? <Schedule program={edition.program} recordings={edition.recordings} />
             : <p class="body">The {edition.name} program will be added here.</p>}
         </div>
 
@@ -181,22 +181,26 @@ const gallery = await Promise.all(edition.photos.map(async (photo) => ({
           <div class="stack-lg">
             <div class="stack" style="gap: 10px;">
               <h2 class="h2">Recordings</h2>
-              {edition.recordings.length === 0 && edition.recordingsNote && <p class="body">{edition.recordingsNote}</p>}
+              {edition.recordingsNote && <p class="body">{edition.recordingsNote}</p>}
               {site.youtube && <a class="arrow-link" href={site.youtube}>ASTRA on YouTube <Icon name="external" /></a>}
             </div>
-            <div class="cols-3">
+            <!-- One or two videos sit side by side at a larger size; three or more go three across -->
+            <div class={edition.recordings.length > 0 && edition.recordings.length < 3 ? 'cols-2' : 'cols-3'}>
               {edition.recordings.length > 0
                 ? edition.recordings.map((video) => (
-                    <figure class="video">
+                    <figure class="video" id={video.day ? `recording-day-${video.day}` : undefined}>
                       <iframe
                         src={`https://www.youtube-nocookie.com/embed/${video.youtube}`}
-                        title={video.title || `${edition.name} recording`}
+                        title={video.title ? `${edition.name} recording: ${video.title}` : `${edition.name} recording`}
                         loading="lazy"
                         allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                         referrerpolicy="strict-origin-when-cross-origin"
                         allowfullscreen
                       ></iframe>
-                      {video.title && <figcaption class="small">{video.title}</figcaption>}
+                      <figcaption class="video-caption">
+                        {video.title && <span class="small">{video.title}</span>}
+                        <a class="arrow-link small" href={video.url}>Watch on YouTube<span class="visually-hidden">: {video.title}</span> <Icon name="external" /></a>
+                      </figcaption>
                     </figure>
                   ))
                 : [1, 2, 3].map(() => (

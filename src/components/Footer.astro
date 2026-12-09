@@ -1,10 +1,10 @@
 ---
-/* SITE FOOTER (shared by every page): logo, link columns, contacts, back to top.
-   Names, emails and the year links come from the data files. */
+/* SITE FOOTER (shared by every page): logo, link columns, the workshop email, back to top.
+   The email address and the year links come from the data files. */
 import { Image } from 'astro:assets';
 import Icon from './Icon.astro';
 import logoFullWhite from '../assets/logo-full-white.png';
-import { site, upcoming, contacts, hostNames, link } from '../lib/data.js';
+import { site, upcoming, contactEmail, hostNames, link } from '../lib/data.js';
 
 const year = new Date().getFullYear();
 ---
@@ -38,12 +38,9 @@ const year = new Date().getFullYear();
     <div class="footer-col">
       <h2>Contact</h2>
       <ul>
-        {contacts.map((person, index) => (
-          <>
-            <li style={index > 0 ? 'margin-top: 8px;' : undefined}><span class="who">{person.name}</span></li>
-            <li><a href={`mailto:${person.email}`} translate="no">{person.email}</a></li>
-          </>
-        ))}
+        <li><span class="who">Workshop Organizers</span></li>
+        <li><a href={`mailto:${contactEmail}`} translate="no">{contactEmail}</a></li>
+        <li style="margin-top: 8px;"><a href={link('contact/')}>Send a Message</a></li>
       </ul>
     </div>
   </div>
